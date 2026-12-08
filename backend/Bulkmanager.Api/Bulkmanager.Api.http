@@ -1,0 +1,6 @@
+@Bulkmanager.Api_HostAddress = http://localhost:5272
+
+GET {{Bulkmanager.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

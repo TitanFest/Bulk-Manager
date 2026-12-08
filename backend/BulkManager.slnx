@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/BulkManager.Api/">
+    <Project Path="BulkManager.Api/Bulkmanager.Api.csproj" />
+  </Folder>
+</Solution>
