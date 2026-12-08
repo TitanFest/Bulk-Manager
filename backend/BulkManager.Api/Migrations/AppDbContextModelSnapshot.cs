@@ -47,6 +47,22 @@ namespace BulkManager.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("Negocios");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Activo = true,
+                            CreadoEn = new DateTime(2026, 12, 8, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Nombre = "Bulk"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Activo = true,
+                            CreadoEn = new DateTime(2026, 12, 8, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Nombre = "Bulk Women"
+                        });
                 });
 #pragma warning restore 612, 618
         }
