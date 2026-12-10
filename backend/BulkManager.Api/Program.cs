@@ -1,5 +1,7 @@
+using BulkManager.Api.Authorization;
 using BulkManager.Api.Data;
 using BulkManager.Api.Domain;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -46,7 +48,15 @@ builder.Services.ConfigureApplicationCookie(options =>
     };
 });
 
-builder.Services.AddAuthorization();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IAuthorizationHandler, AccesoNegocioHandler>();
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AccesoNegocio", policy =>
+        policy.RequireAuthenticatedUser()
+              .AddRequirements(new AccesoNegocioRequirement()));
+});
 
 var app = builder.Build();
 

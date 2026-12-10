@@ -1,5 +1,6 @@
 ﻿using BulkManager.Api.Data;
 using BulkManager.Api.Domain;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +9,7 @@ namespace BulkManager.Api.Controllers;
 public record CrearCategoriaRequest(string Nombre);
 
 [ApiController]
+[Authorize(Policy = "AccesoNegocio")]
 [Route("api/negocios/{negocioId:int}/categorias")]
 public class CategoriasController(AppDbContext db) : ControllerBase
 {
