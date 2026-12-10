@@ -1,0 +1,12 @@
+﻿namespace BulkManager.Api.Domain
+{
+    public class Categoria
+    {
+        public int Id { get; set; }
+        public int NegocioId { get; set; }
+        public Negocio Negocio { get; set; } = null!;
+        public string Nombre { get; set; } = string.Empty;
+        public bool Activa { get; set; } = true;
+        public DateTime CreadoEn { get; set; } = DateTime.UtcNow;
+    }
+}

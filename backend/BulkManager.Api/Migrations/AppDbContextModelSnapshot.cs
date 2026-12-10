@@ -22,6 +22,36 @@ namespace BulkManager.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BulkManager.Api.Domain.Categoria", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("NegocioId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NegocioId", "Nombre")
+                        .IsUnique();
+
+                    b.ToTable("Categorias");
+                });
+
             modelBuilder.Entity("BulkManager.Api.Domain.Negocio", b =>
                 {
                     b.Property<int>("Id")
@@ -63,6 +93,17 @@ namespace BulkManager.Api.Migrations
                             CreadoEn = new DateTime(2026, 12, 8, 0, 0, 0, 0, DateTimeKind.Utc),
                             Nombre = "Bulk Women"
                         });
+                });
+
+            modelBuilder.Entity("BulkManager.Api.Domain.Categoria", b =>
+                {
+                    b.HasOne("BulkManager.Api.Domain.Negocio", "Negocio")
+                        .WithMany()
+                        .HasForeignKey("NegocioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Negocio");
                 });
 #pragma warning restore 612, 618
         }
