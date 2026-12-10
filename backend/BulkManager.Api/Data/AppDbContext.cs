@@ -10,6 +10,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Negocio> Negocios => Set<Negocio>();
     public DbSet<Categoria> Categorias => Set<Categoria>();
     public DbSet<UsuarioNegocio> UsuariosNegocios => Set<UsuarioNegocio>();
+    public DbSet<Producto> Productos => Set<Producto>();
+    public DbSet<VarianteProducto> Variantes => Set<VarianteProducto>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -40,6 +42,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // pero dos negocios distintos sí pueden tener la misma.
             e.HasIndex(c => new { c.NegocioId, c.Nombre }).IsUnique();
 
+            // Clave alterna: permite que otras tablas referencien (NegocioId, Id)
+            // y así la base de datos impida mezclar negocios.
+            e.HasAlternateKey(c => new { c.NegocioId, c.Id });
+
             e.HasOne(c => c.Negocio)
                 .WithMany()
                 .HasForeignKey(c => c.NegocioId)
@@ -61,6 +67,49 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne(un => un.Negocio)
                 .WithMany()
                 .HasForeignKey(un => un.NegocioId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Producto>(e =>
+        {
+            e.Property(p => p.Nombre).HasMaxLength(150).IsRequired();
+            e.Property(p => p.Descripcion).HasMaxLength(500);
+
+            e.HasAlternateKey(p => new { p.NegocioId, p.Id });
+
+            e.HasOne(p => p.Negocio)
+                .WithMany()
+                .HasForeignKey(p => p.NegocioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // La categoría debe ser del mismo negocio que el producto
+            e.HasOne(p => p.Categoria)
+                .WithMany()
+                .HasForeignKey(p => new { p.NegocioId, p.CategoriaId })
+                .HasPrincipalKey(c => new { c.NegocioId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<VarianteProducto>(e =>
+        {
+            e.Property(v => v.Talla).HasMaxLength(20).IsRequired();
+            e.Property(v => v.Color).HasMaxLength(50).IsRequired();
+            e.Property(v => v.Sku).HasMaxLength(50);
+
+            // Dinero: siempre decimal exacto, nunca float
+            e.Property(v => v.PrecioVenta).HasPrecision(18, 2);
+
+            // Una misma combinación talla + color no se repite dentro de un producto
+            e.HasIndex(v => new { v.ProductoId, v.Talla, v.Color }).IsUnique();
+
+            // El SKU, si existe, es único dentro del negocio
+            e.HasIndex(v => new { v.NegocioId, v.Sku }).IsUnique();
+
+            // La variante debe ser del mismo negocio que su producto
+            e.HasOne(v => v.Producto)
+                .WithMany(p => p.Variantes)
+                .HasForeignKey(v => new { v.NegocioId, v.ProductoId })
+                .HasPrincipalKey(p => new { p.NegocioId, p.Id })
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }
