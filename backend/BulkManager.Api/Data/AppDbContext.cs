@@ -13,6 +13,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Producto> Productos => Set<Producto>();
     public DbSet<VarianteProducto> Variantes => Set<VarianteProducto>();
     public DbSet<Proveedor> Proveedores => Set<Proveedor>();
+    public DbSet<CompraProveedor> Compras => Set<CompraProveedor>();
+    public DbSet<DetalleCompra> DetallesCompra => Set<DetalleCompra>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -106,6 +108,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // El SKU, si existe, es único dentro del negocio
             e.HasIndex(v => new { v.NegocioId, v.Sku }).IsUnique();
 
+            // Para que los detalles de compra referencien (NegocioId, Id)
+            e.HasAlternateKey(v => new { v.NegocioId, v.Id });
+
             // La variante debe ser del mismo negocio que su producto
             e.HasOne(v => v.Producto)
                 .WithMany(p => p.Variantes)
@@ -129,6 +134,52 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne(p => p.Negocio)
                 .WithMany()
                 .HasForeignKey(p => p.NegocioId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CompraProveedor>(e =>
+        {
+            e.Property(c => c.Notas).HasMaxLength(500);
+            e.Property(c => c.Estado).HasConversion<string>().HasMaxLength(20);
+
+            e.HasAlternateKey(c => new { c.NegocioId, c.Id });
+
+            // El proveedor debe ser del mismo negocio que la compra
+            e.HasOne(c => c.Proveedor)
+                .WithMany()
+                .HasForeignKey(c => new { c.NegocioId, c.ProveedorId })
+                .HasPrincipalKey(p => new { p.NegocioId, p.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Trazabilidad: quién registró la compra
+            e.HasOne<Usuario>()
+                .WithMany()
+                .HasForeignKey(c => c.CreadoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DetalleCompra>(e =>
+        {
+            e.Property(d => d.CostoUnitario).HasPrecision(18, 2);
+
+            // La base de datos rechaza cantidades o costos absurdos
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_detalle_compra_cantidad", "\"Cantidad\" > 0");
+                t.HasCheckConstraint("ck_detalle_compra_costo", "\"CostoUnitario\" >= 0");
+            });
+
+            // La compra y la variante deben ser del mismo negocio que el detalle
+            e.HasOne(d => d.CompraProveedor)
+                .WithMany(c => c.Detalles)
+                .HasForeignKey(d => new { d.NegocioId, d.CompraProveedorId })
+                .HasPrincipalKey(c => new { c.NegocioId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(d => d.VarianteProducto)
+                .WithMany()
+                .HasForeignKey(d => new { d.NegocioId, d.VarianteProductoId })
+                .HasPrincipalKey(v => new { v.NegocioId, v.Id })
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

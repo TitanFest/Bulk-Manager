@@ -1,0 +1,105 @@
+﻿using System.Security.Claims;
+using BulkManager.Api.Data;
+using BulkManager.Api.Domain;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace BulkManager.Api.Controllers;
+
+public record CrearDetalleCompraRequest(int VarianteProductoId, int Cantidad, decimal CostoUnitario);
+
+public record CrearCompraRequest(
+    int ProveedorId,
+    DateOnly Fecha,
+    string? Notas,
+    List<CrearDetalleCompraRequest> Detalles);
+
+[ApiController]
+[Authorize(Policy = "AccesoNegocio")]
+[Route("api/negocios/{negocioId:int}/compras")]
+public class ComprasController(AppDbContext db) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> Listar(int negocioId)
+    {
+        var compras = await db.Compras
+            .Where(c => c.NegocioId == negocioId)
+            .OrderByDescending(c => c.Fecha).ThenByDescending(c => c.Id)
+            .Select(c => new
+            {
+                c.Id,
+                c.Fecha,
+                Proveedor = c.Proveedor.Nombre,
+                Estado = c.Estado.ToString(),
+                c.Notas,
+                Total = c.Detalles.Sum(d => d.Cantidad * d.CostoUnitario),
+                Detalles = c.Detalles.Select(d => new
+                {
+                    d.Id,
+                    Producto = d.VarianteProducto.Producto.Nombre,
+                    d.VarianteProducto.Talla,
+                    d.VarianteProducto.Color,
+                    d.Cantidad,
+                    d.CostoUnitario
+                })
+            })
+            .ToListAsync();
+
+        return Ok(compras);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Crear(int negocioId, CrearCompraRequest request)
+    {
+        if (request.Fecha == default)
+            return BadRequest("La fecha es obligatoria.");
+
+        if (request.Detalles is null || request.Detalles.Count == 0)
+            return BadRequest("La compra debe tener al menos una línea.");
+
+        if (request.Detalles.Any(d => d.Cantidad <= 0))
+            return BadRequest("Las cantidades deben ser mayores que cero.");
+
+        if (request.Detalles.Any(d => d.CostoUnitario < 0))
+            return BadRequest("El costo unitario no puede ser negativo.");
+
+        // El proveedor debe existir y ser de este negocio
+        var proveedorValido = await db.Proveedores.AnyAsync(p =>
+            p.Id == request.ProveedorId && p.NegocioId == negocioId && p.Activo);
+        if (!proveedorValido)
+            return BadRequest("El proveedor no existe en este negocio.");
+
+        // Todas las variantes deben existir y ser de este negocio
+        var idsVariantes = request.Detalles.Select(d => d.VarianteProductoId).Distinct().ToList();
+        var variantesValidas = await db.Variantes.CountAsync(v =>
+            v.NegocioId == negocioId && v.Activa && idsVariantes.Contains(v.Id));
+        if (variantesValidas != idsVariantes.Count)
+            return BadRequest("Alguna variante no existe en este negocio.");
+
+        var usuarioId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (usuarioId is null) return Unauthorized();
+
+        var compra = new CompraProveedor
+        {
+            NegocioId = negocioId,
+            ProveedorId = request.ProveedorId,
+            Fecha = request.Fecha,
+            Notas = string.IsNullOrWhiteSpace(request.Notas) ? null : request.Notas.Trim(),
+            CreadoPorUsuarioId = usuarioId,
+            Detalles = request.Detalles.Select(d => new DetalleCompra
+            {
+                NegocioId = negocioId,
+                VarianteProductoId = d.VarianteProductoId,
+                Cantidad = d.Cantidad,
+                CostoUnitario = d.CostoUnitario
+            }).ToList()
+        };
+
+        // Un solo SaveChanges: la compra y todas sus líneas se guardan juntas o no se guarda nada
+        db.Compras.Add(compra);
+        await db.SaveChangesAsync();
+
+        return CreatedAtAction(nameof(Listar), new { negocioId }, new { compra.Id });
+    }
+}

@@ -11,10 +11,12 @@
 - `GET` y `POST` de productos con variantes (probado creando una camiseta con 3 variantes).
 - Frontend: login, selector de negocio y lista de categorías.
 - `Proveedor` por negocio con `GET` y `POST` (probado con dos proveedores en Bulk).
+- Compras a proveedores (`CompraProveedor` y `DetalleCompra`) con `GET` y `POST`, probado con una compra de 2 líneas (total 380.000). Restricciones en la base de datos: cantidad > 0 y costo >= 0.
 
 ## Pendiente
 - Pantalla de productos en el frontend.
-- Compras y lotes.
+- Inventario: movimientos y lotes generados por cada compra, y anulación de compras.
+- Pagos a proveedores (deuda por compra).
 - Inventario (movimientos).
 - Clientes, ventas y pagos parciales.
 - Caja, gastos y retiros.
