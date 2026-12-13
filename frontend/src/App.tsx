@@ -25,41 +25,51 @@ function App() {
   useEffect(() => {
     obtenerUsuario()
       .then(setUsuario)
+      .catch(() => setUsuario(null))
       .finally(() => setCargando(false))
   }, [])
 
   // Cada vez que cambia el negocio, cargar sus categorías
   useEffect(() => {
-    if (negocioActual === null) return
-    fetch(`/api/negocios/${negocioActual}/categorias`)
+    if (negocioActual === null || !Number.isInteger(negocioActual)) return
+
+    fetch(`/api/negocios/${encodeURIComponent(negocioActual)}/categorias`)
       .then((res) => (res.ok ? res.json() : []))
       .then(setCategorias)
+      .catch(() => setCategorias([]))
   }, [negocioActual])
 
   async function iniciarSesion(e: React.SyntheticEvent) {
     e.preventDefault()
     setError(null)
 
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    })
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      })
 
-    if (!res.ok) {
-      setError('Correo o clave incorrectos.')
-      return
+      if (!res.ok) {
+        setError('Correo o clave incorrectos.')
+        return
+      }
+
+      setPassword('')
+      setUsuario(await obtenerUsuario())
+    } catch {
+      setError('No se pudo conectar con el servidor.')
     }
-
-    setPassword('')
-    setUsuario(await obtenerUsuario())
   }
 
   async function cerrarSesion() {
-    await fetch('/api/auth/logout', { method: 'POST' })
-    setUsuario(null)
-    setNegocioElegido(null)
-    setCategorias([])
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+    } finally {
+      setUsuario(null)
+      setNegocioElegido(null)
+      setCategorias([])
+    }
   }
 
   if (cargando) return <p style={{ padding: '2rem' }}>Cargando...</p>
