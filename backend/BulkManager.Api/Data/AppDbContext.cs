@@ -12,6 +12,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<UsuarioNegocio> UsuariosNegocios => Set<UsuarioNegocio>();
     public DbSet<Producto> Productos => Set<Producto>();
     public DbSet<VarianteProducto> Variantes => Set<VarianteProducto>();
+    public DbSet<Proveedor> Proveedores => Set<Proveedor>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -110,6 +111,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany(p => p.Variantes)
                 .HasForeignKey(v => new { v.NegocioId, v.ProductoId })
                 .HasPrincipalKey(p => new { p.NegocioId, p.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Proveedor>(e =>
+        {
+            e.Property(p => p.Nombre).HasMaxLength(150).IsRequired();
+            e.Property(p => p.Telefono).HasMaxLength(30);
+            e.Property(p => p.Notas).HasMaxLength(500);
+
+            // Un negocio no repite el nombre de un proveedor
+            e.HasIndex(p => new { p.NegocioId, p.Nombre }).IsUnique();
+
+            // Para que las compras puedan referenciar (NegocioId, Id)
+            e.HasAlternateKey(p => new { p.NegocioId, p.Id });
+
+            e.HasOne(p => p.Negocio)
+                .WithMany()
+                .HasForeignKey(p => p.NegocioId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

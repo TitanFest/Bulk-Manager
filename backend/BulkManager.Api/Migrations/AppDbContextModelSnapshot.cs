@@ -131,6 +131,46 @@ namespace BulkManager.Api.Migrations
                     b.ToTable("Productos");
                 });
 
+            modelBuilder.Entity("BulkManager.Api.Domain.Proveedor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("NegocioId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Notas")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("NegocioId", "Id");
+
+                    b.HasIndex("NegocioId", "Nombre")
+                        .IsUnique();
+
+                    b.ToTable("Proveedores");
+                });
+
             modelBuilder.Entity("BulkManager.Api.Domain.Usuario", b =>
                 {
                     b.Property<string>("Id")
@@ -433,6 +473,17 @@ namespace BulkManager.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Categoria");
+
+                    b.Navigation("Negocio");
+                });
+
+            modelBuilder.Entity("BulkManager.Api.Domain.Proveedor", b =>
+                {
+                    b.HasOne("BulkManager.Api.Domain.Negocio", "Negocio")
+                        .WithMany()
+                        .HasForeignKey("NegocioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Negocio");
                 });

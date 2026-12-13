@@ -1,22 +1,20 @@
 # Progreso
 
-Última actualización: 2026-12-10.
+Última actualización: 2026-12-13.
 
 ## Hecho y comprobado
 - Repositorio, estructura y PostgreSQL en Docker Compose.
-- Entidades: `Negocio` (con Bulk y Bulk Women sembrados), `Categoria`.
+- Entidades: `Negocio` (con Bulk y Bulk Women sembrados), `Categoria`, `Producto` y `VarianteProducto`, con claves foráneas compuestas por negocio.
 - Identidad: login/logout/`me` por cookie y usuario de desarrollo.
 - Política `AccesoNegocio`: comprobada con 401 (sin sesión) y 403 (sin acceso).
 - `GET` y `POST` de categorías por negocio.
+- `GET` y `POST` de productos con variantes (probado creando una camiseta con 3 variantes).
 - Frontend: login, selector de negocio y lista de categorías.
-- Entidades `Producto` y `VarianteProducto` migradas a la base de datos.
-
-## Hecho pero sin probar
-- `ProductosController` (listar y crear producto con variantes): compila, falta probarlo y subirlo.
+- `Proveedor` por negocio con `GET` y `POST` (probado con dos proveedores en Bulk).
 
 ## Pendiente
 - Pantalla de productos en el frontend.
-- Proveedores, compras y lotes.
+- Compras y lotes.
 - Inventario (movimientos).
 - Clientes, ventas y pagos parciales.
 - Caja, gastos y retiros.
@@ -27,6 +25,7 @@
 ## Deuda conocida
 - Cambiar la clave del usuario de desarrollo (se compartió en un chat).
 - Advertencias NU1902/NU1903 por una dependencia de las herramientas de EF.
+- Falta probar que un usuario con acceso solo a un negocio no pueda leer el otro (usuario de prueba adicional).
 
 ## Siguiente paso
-Probar `ProductosController` con sesión iniciada y hacer su commit.
+Pantalla de productos en el frontend, o proveedores y compras (decidir).
