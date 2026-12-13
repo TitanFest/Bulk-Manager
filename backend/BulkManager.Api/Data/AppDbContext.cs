@@ -15,6 +15,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Proveedor> Proveedores => Set<Proveedor>();
     public DbSet<CompraProveedor> Compras => Set<CompraProveedor>();
     public DbSet<DetalleCompra> DetallesCompra => Set<DetalleCompra>();
+    public DbSet<MovimientoInventario> Movimientos => Set<MovimientoInventario>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -108,7 +109,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // El SKU, si existe, es único dentro del negocio
             e.HasIndex(v => new { v.NegocioId, v.Sku }).IsUnique();
 
-            // Para que los detalles de compra referencien (NegocioId, Id)
+            // Para que los detalles de compra y movimientos referencien (NegocioId, Id)
             e.HasAlternateKey(v => new { v.NegocioId, v.Id });
 
             // La variante debe ser del mismo negocio que su producto
@@ -128,7 +129,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // Un negocio no repite el nombre de un proveedor
             e.HasIndex(p => new { p.NegocioId, p.Nombre }).IsUnique();
 
-            // Para que las compras puedan referenciar (NegocioId, Id)
+            // Para que las compras y movimientos puedan referenciar (NegocioId, Id)
             e.HasAlternateKey(p => new { p.NegocioId, p.Id });
 
             e.HasOne(p => p.Negocio)
@@ -169,6 +170,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 t.HasCheckConstraint("ck_detalle_compra_costo", "\"CostoUnitario\" >= 0");
             });
 
+            // Para que los movimientos de inventario referencien (NegocioId, Id) del lote
+            e.HasAlternateKey(d => new { d.NegocioId, d.Id });
+
             // La compra y la variante deben ser del mismo negocio que el detalle
             e.HasOne(d => d.CompraProveedor)
                 .WithMany(c => c.Detalles)
@@ -180,6 +184,52 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(d => new { d.NegocioId, d.VarianteProductoId })
                 .HasPrincipalKey(v => new { v.NegocioId, v.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<MovimientoInventario>(e =>
+        {
+            e.Property(m => m.Tipo).HasConversion<string>().HasMaxLength(30);
+            e.Property(m => m.CostoUnitario).HasPrecision(18, 2);
+            e.Property(m => m.Motivo).HasMaxLength(300);
+
+            // La base de datos rechaza movimientos vacíos y costos negativos
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_movimiento_cantidad", "\"Cantidad\" <> 0");
+                t.HasCheckConstraint("ck_movimiento_costo",
+                    "\"CostoUnitario\" IS NULL OR \"CostoUnitario\" >= 0");
+            });
+
+            // Para calcular el stock de una variante rápidamente
+            e.HasIndex(m => new { m.NegocioId, m.VarianteProductoId });
+            e.HasIndex(m => m.DetalleCompraId);
+
+            // La variante debe ser del mismo negocio que el movimiento
+            e.HasOne(m => m.VarianteProducto)
+                .WithMany()
+                .HasForeignKey(m => new { m.NegocioId, m.VarianteProductoId })
+                .HasPrincipalKey(v => new { v.NegocioId, v.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // El lote (línea de compra), si existe, debe ser del mismo negocio
+            e.HasOne(m => m.DetalleCompra)
+                .WithMany()
+                .HasForeignKey(m => new { m.NegocioId, m.DetalleCompraId })
+                .HasPrincipalKey(d => new { d.NegocioId, d.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // El proveedor (solo en inventario inicial), si existe, debe ser del mismo negocio
+            e.HasOne(m => m.Proveedor)
+                .WithMany()
+                .HasForeignKey(m => new { m.NegocioId, m.ProveedorId })
+                .HasPrincipalKey(p => new { p.NegocioId, p.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Trazabilidad: quién hizo el movimiento
+            e.HasOne<Usuario>()
+                .WithMany()
+                .HasForeignKey(m => m.CreadoPorUsuarioId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

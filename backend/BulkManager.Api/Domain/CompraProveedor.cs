@@ -2,8 +2,11 @@
 
 public enum EstadoCompra
 {
-    Registrada = 1,
-    Anulada = 2
+    Pedida = 1,       // registrada, aún no llega; no suma al inventario
+    Recibida = 2,     // llegó; suma al inventario y crea el lote
+    NoRecibida = 3,   // se perdió (robo o extravío); el dinero se da por perdido
+    Cancelada = 4,    // se canceló; el dinero se devuelve
+    Anulada = 5       // corrección de un error de digitación
 }
 
 public class CompraProveedor
@@ -14,9 +17,14 @@ public class CompraProveedor
     public int ProveedorId { get; set; }
     public Proveedor Proveedor { get; set; } = null!;
 
+    // Día en que se hizo el pedido
     public DateOnly Fecha { get; set; }
+
+    // Día en que llegó (solo cuando el estado es Recibida)
+    public DateOnly? FechaRecepcion { get; set; }
+
     public string? Notas { get; set; }
-    public EstadoCompra Estado { get; set; } = EstadoCompra.Registrada;
+    public EstadoCompra Estado { get; set; } = EstadoCompra.Pedida;
 
     // Trazabilidad: quién registró la compra y cuándo
     public string CreadoPorUsuarioId { get; set; } = string.Empty;

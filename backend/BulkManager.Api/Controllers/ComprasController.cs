@@ -15,6 +15,8 @@ public record CrearCompraRequest(
     string? Notas,
     List<CrearDetalleCompraRequest> Detalles);
 
+public record RecibirCompraRequest(DateOnly FechaRecepcion);
+
 [ApiController]
 [Authorize(Policy = "AccesoNegocio")]
 [Route("api/negocios/{negocioId:int}/compras")]
@@ -30,6 +32,7 @@ public class ComprasController(AppDbContext db) : ControllerBase
             {
                 c.Id,
                 c.Fecha,
+                c.FechaRecepcion,
                 Proveedor = c.Proveedor.Nombre,
                 Estado = c.Estado.ToString(),
                 c.Notas,
@@ -80,12 +83,14 @@ public class ComprasController(AppDbContext db) : ControllerBase
         var usuarioId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (usuarioId is null) return Unauthorized();
 
+        // Nace como "Pedida": todavía no suma al inventario
         var compra = new CompraProveedor
         {
             NegocioId = negocioId,
             ProveedorId = request.ProveedorId,
             Fecha = request.Fecha,
             Notas = string.IsNullOrWhiteSpace(request.Notas) ? null : request.Notas.Trim(),
+            Estado = EstadoCompra.Pedida,
             CreadoPorUsuarioId = usuarioId,
             Detalles = request.Detalles.Select(d => new DetalleCompra
             {
@@ -101,5 +106,58 @@ public class ComprasController(AppDbContext db) : ControllerBase
         await db.SaveChangesAsync();
 
         return CreatedAtAction(nameof(Listar), new { negocioId }, new { compra.Id });
+    }
+
+    [HttpPost("{compraId:int}/recibir")]
+    public async Task<IActionResult> Recibir(int negocioId, int compraId, RecibirCompraRequest request)
+    {
+        var usuarioId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (usuarioId is null) return Unauthorized();
+
+        var compra = await db.Compras
+            .AsNoTracking()
+            .Include(c => c.Detalles)
+            .FirstOrDefaultAsync(c => c.Id == compraId && c.NegocioId == negocioId);
+
+        if (compra is null)
+            return NotFound("La compra no existe en este negocio.");
+
+        if (compra.Estado != EstadoCompra.Pedida)
+            return Conflict($"La compra está en estado {compra.Estado}; solo se puede recibir una compra Pedida.");
+
+        if (request.FechaRecepcion == default || request.FechaRecepcion < compra.Fecha)
+            return BadRequest("La fecha de recepción no puede ser anterior a la fecha del pedido.");
+
+        // Todo o nada: cambio de estado + entradas al inventario en una sola transacción
+        await using var transaccion = await db.Database.BeginTransactionAsync();
+
+        // Actualización condicional: si dos clics llegan a la vez, solo uno la gana
+        var actualizadas = await db.Compras
+            .Where(c => c.Id == compraId && c.NegocioId == negocioId && c.Estado == EstadoCompra.Pedida)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.Estado, EstadoCompra.Recibida)
+                .SetProperty(c => c.FechaRecepcion, request.FechaRecepcion));
+
+        if (actualizadas == 0)
+            return Conflict("La compra ya fue procesada.");
+
+        // Cada línea de la compra se convierte en un lote en el inventario
+        foreach (var detalle in compra.Detalles)
+        {
+            db.Movimientos.Add(new MovimientoInventario
+            {
+                NegocioId = negocioId,
+                VarianteProductoId = detalle.VarianteProductoId,
+                DetalleCompraId = detalle.Id,
+                Tipo = TipoMovimiento.EntradaCompra,
+                Cantidad = detalle.Cantidad,
+                CreadoPorUsuarioId = usuarioId
+            });
+        }
+
+        await db.SaveChangesAsync();
+        await transaccion.CommitAsync();
+
+        return Ok(new { compra.Id, Estado = EstadoCompra.Recibida.ToString() });
     }
 }

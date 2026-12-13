@@ -75,6 +75,9 @@ namespace BulkManager.Api.Migrations
                     b.Property<DateOnly>("Fecha")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("FechaRecepcion")
+                        .HasColumnType("date");
+
                     b.Property<int>("NegocioId")
                         .HasColumnType("integer");
 
@@ -129,6 +132,69 @@ namespace BulkManager.Api.Migrations
                             t.HasCheckConstraint("ck_detalle_compra_cantidad", "\"Cantidad\" > 0");
 
                             t.HasCheckConstraint("ck_detalle_compra_costo", "\"CostoUnitario\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("BulkManager.Api.Domain.MovimientoInventario", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("CostoUnitario")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreadoPorUsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int?>("DetalleCompraId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("NegocioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ProveedorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int>("VarianteProductoId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreadoPorUsuarioId");
+
+                    b.HasIndex("DetalleCompraId");
+
+                    b.HasIndex("NegocioId", "DetalleCompraId");
+
+                    b.HasIndex("NegocioId", "ProveedorId");
+
+                    b.HasIndex("NegocioId", "VarianteProductoId");
+
+                    b.ToTable("Movimientos", t =>
+                        {
+                            t.HasCheckConstraint("ck_movimiento_cantidad", "\"Cantidad\" <> 0");
+
+                            t.HasCheckConstraint("ck_movimiento_costo", "\"CostoUnitario\" IS NULL OR \"CostoUnitario\" >= 0");
                         });
                 });
 
@@ -570,6 +636,40 @@ namespace BulkManager.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("CompraProveedor");
+
+                    b.Navigation("VarianteProducto");
+                });
+
+            modelBuilder.Entity("BulkManager.Api.Domain.MovimientoInventario", b =>
+                {
+                    b.HasOne("BulkManager.Api.Domain.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("CreadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BulkManager.Api.Domain.DetalleCompra", "DetalleCompra")
+                        .WithMany()
+                        .HasForeignKey("NegocioId", "DetalleCompraId")
+                        .HasPrincipalKey("NegocioId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BulkManager.Api.Domain.Proveedor", "Proveedor")
+                        .WithMany()
+                        .HasForeignKey("NegocioId", "ProveedorId")
+                        .HasPrincipalKey("NegocioId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BulkManager.Api.Domain.VarianteProducto", "VarianteProducto")
+                        .WithMany()
+                        .HasForeignKey("NegocioId", "VarianteProductoId")
+                        .HasPrincipalKey("NegocioId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DetalleCompra");
+
+                    b.Navigation("Proveedor");
 
                     b.Navigation("VarianteProducto");
                 });

@@ -12,10 +12,15 @@
 - Frontend: login, selector de negocio y lista de categorías.
 - `Proveedor` por negocio con `GET` y `POST` (probado con dos proveedores en Bulk).
 - Compras a proveedores (`CompraProveedor` y `DetalleCompra`) con `GET` y `POST`, probado con una compra de 2 líneas (total 380.000). Restricciones en la base de datos: cantidad > 0 y costo >= 0.
+- Compras con estados (`Pedida`, `Recibida`, `NoRecibida`, `Cancelada`, `Anulada`). `POST .../compras/{id}/recibir` comprobado: suma al inventario una entrada por línea (lote) y rechaza recibir dos veces la misma compra.
+- Tabla de movimientos de inventario (`MovimientoInventario`), incluido tipo `InventarioInicial` (aún sin endpoint).
 
 ## Pendiente
 - Pantalla de productos en el frontend.
-- Inventario: movimientos y lotes generados por cada compra, y anulación de compras.
+- Consulta de stock (suma de movimientos) por variante y por lote/proveedor.
+- Inventario inicial y ajustes de stock con confirmación extra.
+- Compras: marcar `NoRecibida` y `Cancelada` (el efecto en dinero llega con caja), y anulación.
+- Pagos a proveedores (deuda por compra).
 - Pagos a proveedores (deuda por compra).
 - Inventario (movimientos).
 - Clientes, ventas y pagos parciales.
@@ -31,3 +36,9 @@
 
 ## Siguiente paso
 Pantalla de productos en el frontend, o proveedores y compras (decidir).
+
+## Reglas de negocio por implementar
+- Los dueños pueden corregir el stock mediante ajustes (con motivo y confirmación extra); nunca se edita el número directamente.
+- Carga de inventario inicial (costo y proveedor opcionales: si no se saben, quedan sin dato, no en cero) y saldo inicial de caja.
+- Pedido no recibido (robo/extravío): el dinero se da por perdido. Pedido cancelado: el dinero se devuelve.
+- Módulo financiero: rendimiento por día, mes y año, por prenda y por categoría, con gráficos.
