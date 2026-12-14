@@ -13,9 +13,11 @@
 - Frontend: login, selector de negocio y lista de categorías, con manejo de errores de red.
 - Restos de la plantilla eliminados.
 - Consulta de stock `GET .../inventario`: stock por variante y desglose por lote (proveedor, costo, unidades que quedan). Comprobado con la compra de prueba recibida.
+- Inventario inicial (`POST .../inventario/inicial`, una vez por variante, costo y proveedor opcionales) y ajustes de stock (`POST .../inventario/ajustes`, con motivo obligatorio, confirmación exigida por el servidor y sin permitir stock negativo). Comprobados con 6 casos.
 
 ## Pendiente
-- Inventario inicial y ajustes de stock con confirmación extra.
+- Mostrar el inventario inicial (con su proveedor y costo, si se conocen) como lote en la consulta de stock.
+- Saldo inicial de caja.
 - Compras: marcar `NoRecibida` y `Cancelada` (el efecto en dinero llega con caja) y anulación.
 - Pagos a proveedores (deuda por compra).
 - Pantallas del frontend: productos, proveedores, compras e inventario.
