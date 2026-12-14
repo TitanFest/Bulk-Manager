@@ -12,9 +12,9 @@
 - Tabla de movimientos de inventario, con tipo `InventarioInicial` (aún sin endpoint).
 - Frontend: login, selector de negocio y lista de categorías, con manejo de errores de red.
 - Restos de la plantilla eliminados.
+- Consulta de stock `GET .../inventario`: stock por variante y desglose por lote (proveedor, costo, unidades que quedan). Comprobado con la compra de prueba recibida.
 
 ## Pendiente
-- Consulta de stock (suma de movimientos) por variante y por lote/proveedor.
 - Inventario inicial y ajustes de stock con confirmación extra.
 - Compras: marcar `NoRecibida` y `Cancelada` (el efecto en dinero llega con caja) y anulación.
 - Pagos a proveedores (deuda por compra).
