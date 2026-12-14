@@ -16,6 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CompraProveedor> Compras => Set<CompraProveedor>();
     public DbSet<DetalleCompra> DetallesCompra => Set<DetalleCompra>();
     public DbSet<MovimientoInventario> Movimientos => Set<MovimientoInventario>();
+    public DbSet<Cliente> Clientes => Set<Cliente>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -230,6 +231,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne<Usuario>()
                 .WithMany()
                 .HasForeignKey(m => m.CreadoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Cliente>(e =>
+        {
+            e.Property(c => c.Nombre).HasMaxLength(150).IsRequired();
+            e.Property(c => c.Telefono).HasMaxLength(30);
+            e.Property(c => c.Notas).HasMaxLength(500);
+
+            // Dos clientes pueden llamarse igual (dos "Juan"): el nombre no es único
+            e.HasIndex(c => new { c.NegocioId, c.Nombre });
+
+            // Para que las ventas puedan referenciar (NegocioId, Id)
+            e.HasAlternateKey(c => new { c.NegocioId, c.Id });
+
+            e.HasOne(c => c.Negocio)
+                .WithMany()
+                .HasForeignKey(c => c.NegocioId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }
