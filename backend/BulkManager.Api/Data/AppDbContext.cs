@@ -17,6 +17,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DetalleCompra> DetallesCompra => Set<DetalleCompra>();
     public DbSet<MovimientoInventario> Movimientos => Set<MovimientoInventario>();
     public DbSet<Cliente> Clientes => Set<Cliente>();
+    public DbSet<Venta> Ventas => Set<Venta>();
+    public DbSet<DetalleVenta> DetallesVenta => Set<DetalleVenta>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -110,7 +112,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // El SKU, si existe, es único dentro del negocio
             e.HasIndex(v => new { v.NegocioId, v.Sku }).IsUnique();
 
-            // Para que los detalles de compra y movimientos referencien (NegocioId, Id)
+            // Para que los detalles de compra, venta y movimientos referencien (NegocioId, Id)
             e.HasAlternateKey(v => new { v.NegocioId, v.Id });
 
             // La variante debe ser del mismo negocio que su producto
@@ -198,17 +200,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(m => m.CostoUnitario).HasPrecision(18, 2);
             e.Property(m => m.Motivo).HasMaxLength(300);
 
-            // La base de datos rechaza movimientos vacíos y costos negativos
+            // La base de datos rechaza movimientos vacíos, costos negativos
+            // y salidas de venta sin línea de venta o con cantidad positiva
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_movimiento_cantidad", "\"Cantidad\" <> 0");
                 t.HasCheckConstraint("ck_movimiento_costo",
                     "\"CostoUnitario\" IS NULL OR \"CostoUnitario\" >= 0");
+                t.HasCheckConstraint("ck_movimiento_salida_venta",
+                    "\"Tipo\" <> 'SalidaVenta' OR (\"Cantidad\" < 0 AND \"DetalleVentaId\" IS NOT NULL)");
             });
+
+            // Para que otros movimientos (salidas del inventario inicial) referencien (NegocioId, Id)
+            e.HasAlternateKey(m => new { m.NegocioId, m.Id });
 
             // Para calcular el stock de una variante rápidamente
             e.HasIndex(m => new { m.NegocioId, m.VarianteProductoId });
             e.HasIndex(m => m.DetalleCompraId);
+            e.HasIndex(m => m.DetalleVentaId);
+            e.HasIndex(m => m.MovimientoOrigenId);
 
             // La variante debe ser del mismo negocio que el movimiento
             e.HasOne(m => m.VarianteProducto)
@@ -222,6 +232,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(m => new { m.NegocioId, m.DetalleCompraId })
                 .HasPrincipalKey(d => new { d.NegocioId, d.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // La línea de venta, si existe, debe ser del mismo negocio
+            e.HasOne(m => m.DetalleVenta)
+                .WithMany()
+                .HasForeignKey(m => new { m.NegocioId, m.DetalleVentaId })
+                .HasPrincipalKey(d => new { d.NegocioId, d.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // El movimiento de origen (inventario inicial), si existe, debe ser del mismo negocio
+            e.HasOne(m => m.MovimientoOrigen)
+                .WithMany()
+                .HasForeignKey(m => new { m.NegocioId, m.MovimientoOrigenId })
+                .HasPrincipalKey(m => new { m.NegocioId, m.Id })
                 .OnDelete(DeleteBehavior.Restrict);
 
             // El proveedor (solo en inventario inicial), si existe, debe ser del mismo negocio
@@ -258,6 +282,80 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne(c => c.Negocio)
                 .WithMany()
                 .HasForeignKey(c => c.NegocioId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Venta>(e =>
+        {
+            e.Property(v => v.Notas).HasMaxLength(500);
+            e.Property(v => v.Estado).HasConversion<string>().HasMaxLength(20);
+            e.Property(v => v.TipoDescuento).HasConversion<string>().HasMaxLength(20);
+            e.Property(v => v.ValorDescuento).HasPrecision(18, 2);
+            e.Property(v => v.MotivoDescuento).HasMaxLength(300);
+
+            // La base de datos rechaza descuentos negativos o porcentajes mayores a 100
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_venta_descuento", "\"ValorDescuento\" >= 0");
+                t.HasCheckConstraint("ck_venta_descuento_porcentaje",
+                    "\"TipoDescuento\" <> 'Porcentaje' OR \"ValorDescuento\" <= 100");
+            });
+
+            e.HasIndex(v => new { v.NegocioId, v.Fecha });
+            e.HasIndex(v => new { v.NegocioId, v.ClienteId });
+
+            // Para que las líneas y los pagos referencien (NegocioId, Id)
+            e.HasAlternateKey(v => new { v.NegocioId, v.Id });
+
+            // El cliente, si existe, debe ser del mismo negocio que la venta
+            e.HasOne(v => v.Cliente)
+                .WithMany()
+                .HasForeignKey(v => new { v.NegocioId, v.ClienteId })
+                .HasPrincipalKey(c => new { c.NegocioId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Trazabilidad: quién registró la venta
+            e.HasOne<Usuario>()
+                .WithMany()
+                .HasForeignKey(v => v.CreadoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DetalleVenta>(e =>
+        {
+            e.Property(d => d.PrecioLista).HasPrecision(18, 2);
+            e.Property(d => d.TipoDescuento).HasConversion<string>().HasMaxLength(20);
+            e.Property(d => d.ValorDescuento).HasPrecision(18, 2);
+            e.Property(d => d.MotivoDescuento).HasMaxLength(300);
+            e.Property(d => d.PrecioFinalUnitario).HasPrecision(18, 2);
+            e.Property(d => d.DescuentoVentaAsignado).HasPrecision(18, 2);
+
+            // La base de datos rechaza cantidades, precios y descuentos absurdos
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_detalle_venta_cantidad", "\"Cantidad\" > 0");
+                t.HasCheckConstraint("ck_detalle_venta_precio_lista", "\"PrecioLista\" >= 0");
+                t.HasCheckConstraint("ck_detalle_venta_precio_final", "\"PrecioFinalUnitario\" >= 0");
+                t.HasCheckConstraint("ck_detalle_venta_descuento", "\"ValorDescuento\" >= 0");
+                t.HasCheckConstraint("ck_detalle_venta_descuento_porcentaje",
+                    "\"TipoDescuento\" <> 'Porcentaje' OR \"ValorDescuento\" <= 100");
+                t.HasCheckConstraint("ck_detalle_venta_descuento_asignado", "\"DescuentoVentaAsignado\" >= 0");
+            });
+
+            // Para que los movimientos de salida referencien (NegocioId, Id) de la línea
+            e.HasAlternateKey(d => new { d.NegocioId, d.Id });
+
+            // La venta y la variante deben ser del mismo negocio que la línea
+            e.HasOne(d => d.Venta)
+                .WithMany(v => v.Detalles)
+                .HasForeignKey(d => new { d.NegocioId, d.VentaId })
+                .HasPrincipalKey(v => new { v.NegocioId, v.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(d => d.VarianteProducto)
+                .WithMany()
+                .HasForeignKey(d => new { d.NegocioId, d.VarianteProductoId })
+                .HasPrincipalKey(v => new { v.NegocioId, v.Id })
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

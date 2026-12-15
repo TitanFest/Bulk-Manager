@@ -6,7 +6,8 @@ public enum TipoMovimiento
     EntradaCompra = 2,
     SalidaVenta = 3,
     Ajuste = 4,
-    AnulacionCompra = 5
+    AnulacionCompra = 5,
+    AnulacionVenta = 6
 }
 
 public class MovimientoInventario
@@ -22,14 +23,27 @@ public class MovimientoInventario
     public int? DetalleCompraId { get; set; }
     public DetalleCompra? DetalleCompra { get; set; }
 
+    // Solo en SalidaVenta: línea de venta a la que pertenece esta salida.
+    // Una línea puede tener varias salidas (una por cada lote de donde salieron las prendas).
+    public int? DetalleVentaId { get; set; }
+    public DetalleVenta? DetalleVenta { get; set; }
+
+    // Solo en SalidaVenta cuando la prenda sale del inventario inicial (que no tiene
+    // línea de compra): el movimiento InventarioInicial de donde salió.
+    public long? MovimientoOrigenId { get; set; }
+    public MovimientoInventario? MovimientoOrigen { get; set; }
+
     public TipoMovimiento Tipo { get; set; }
 
     // Positivo = entra mercancía, negativo = sale
     public int Cantidad { get; set; }
 
-    // Solo para el inventario inicial, y ambos opcionales:
-    // si lo saben, lo anotan; si no, quedan nulos (nunca 0).
+    // Costo de cada prenda de este movimiento (foto):
+    // - InventarioInicial: el costo, si lo conocen (nulo si no; nunca 0).
+    // - SalidaVenta: el costo real del lote de origen (con domicilio), o nulo si se desconoce.
     public decimal? CostoUnitario { get; set; }
+
+    // Solo en InventarioInicial, y opcional: proveedor de origen si lo saben.
     public int? ProveedorId { get; set; }
     public Proveedor? Proveedor { get; set; }
 
