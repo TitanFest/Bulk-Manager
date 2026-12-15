@@ -28,6 +28,7 @@ Cada decisión indica qué se decidió y por qué. Última revisión: 2026-12-13
 - Los proveedores son por negocio.
 - Una compra no se edita ni se borra: tiene estados. `Pedida` (no suma stock), `Recibida` (suma stock y crea el lote), `NoRecibida` (se perdió, el dinero se da por perdido), `Cancelada` (el dinero se devuelve) y `Anulada` (error de digitación).
 - Recibir una compra ocurre en una sola transacción, con actualización condicional del estado para que no se pueda recibir dos veces.
+- El domicilio (`CostoEnvio`) se reparte en partes iguales entre todas las prendas del pedido; el costo real de cada prenda es su costo del proveedor más esa parte. Se puede indicar al crear la compra o al recibirla. El reparto proporcional al valor queda como mejora futura.
 
 ## Inventario y lotes
 - El stock no es un número editable: es la suma de `MovimientoInventario` (solo se añaden).

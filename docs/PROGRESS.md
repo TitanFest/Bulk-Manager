@@ -14,8 +14,10 @@
 - Frontend: login, selector de negocio y lista de categorías, con manejo de errores de red.
 - Restos de la plantilla eliminados.
 - Clientes por negocio (`GET` y `POST`). El documento (cédula, NIT u otro) es opcional, se normaliza sin puntos ni espacios y es único dentro del negocio. El nombre no es único (pueden existir dos clientes con el mismo nombre). Comprobado con 5 casos.
+- Domicilio en las compras (`CostoEnvio`): se indica al crear la compra o al recibirla, y se reparte en partes iguales entre las prendas del pedido. El listado de compras muestra el costo real por prenda (`CostoRealUnitario` = costo del proveedor + su parte del domicilio). Comprobado con un pedido de 10 prendas.
 
 ## Pendiente
+- Guardar el costo real (con domicilio) de cada lote como foto en los movimientos de entrada, para que las ventas lo usen al calcular la ganancia.
 - Historial por cliente (compras y deudas por venta), cuando existan las ventas.
 - Ventas con líneas: descuento de stock, descuentos por valor o porcentaje, precio de lista, precio final cobrado y costo del lote guardados como foto.
 - Pagos y abonos de ventas (saldo calculado, no guardado).
@@ -37,7 +39,7 @@
 - Falta probar que un usuario con acceso solo a un negocio no pueda leer el otro (usuario de prueba adicional).
 
 ## Siguiente paso
-Ventas con líneas y descuentos (stock, precio de lista, descuento, precio final y costo del lote como foto).
+Ventas: entidades Venta y DetalleVenta, y cambios en MovimientoInventario (línea de venta y lote de origen)
 
 ## Reglas de negocio por implementar
 - Los dueños son administradores: pueden aplicar descuentos libremente (no se restringe por rol).
