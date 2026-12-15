@@ -106,6 +106,10 @@ namespace BulkManager.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal>("CostoEnvio")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<DateTime>("CreadoEn")
                         .HasColumnType("timestamp with time zone");
 
@@ -140,7 +144,10 @@ namespace BulkManager.Api.Migrations
 
                     b.HasIndex("NegocioId", "ProveedorId");
 
-                    b.ToTable("Compras");
+                    b.ToTable("Compras", t =>
+                        {
+                            t.HasCheckConstraint("ck_compra_costo_envio", "\"CostoEnvio\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("BulkManager.Api.Domain.DetalleCompra", b =>

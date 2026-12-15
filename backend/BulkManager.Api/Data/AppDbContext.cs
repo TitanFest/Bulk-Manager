@@ -143,6 +143,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             e.Property(c => c.Notas).HasMaxLength(500);
             e.Property(c => c.Estado).HasConversion<string>().HasMaxLength(20);
+            e.Property(c => c.CostoEnvio).HasPrecision(18, 2);
+
+            // La base de datos rechaza un domicilio negativo
+            e.ToTable(t => t.HasCheckConstraint("ck_compra_costo_envio", "\"CostoEnvio\" >= 0"));
 
             e.HasAlternateKey(c => new { c.NegocioId, c.Id });
 

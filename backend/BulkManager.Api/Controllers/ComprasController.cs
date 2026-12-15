@@ -12,10 +12,12 @@ public record CrearDetalleCompraRequest(int VarianteProductoId, int Cantidad, de
 public record CrearCompraRequest(
     int ProveedorId,
     DateOnly Fecha,
+    decimal? CostoEnvio,
     string? Notas,
     List<CrearDetalleCompraRequest> Detalles);
 
-public record RecibirCompraRequest(DateOnly FechaRecepcion);
+// CostoEnvio es opcional: si se envía, reemplaza el que tenía la compra
+public record RecibirCompraRequest(DateOnly FechaRecepcion, decimal? CostoEnvio);
 
 [ApiController]
 [Authorize(Policy = "AccesoNegocio")]
@@ -36,7 +38,7 @@ public class ComprasController(AppDbContext db) : ControllerBase
                 Proveedor = c.Proveedor.Nombre,
                 Estado = c.Estado.ToString(),
                 c.Notas,
-                Total = c.Detalles.Sum(d => d.Cantidad * d.CostoUnitario),
+                c.CostoEnvio,
                 Detalles = c.Detalles.Select(d => new
                 {
                     d.Id,
@@ -45,11 +47,42 @@ public class ComprasController(AppDbContext db) : ControllerBase
                     d.VarianteProducto.Color,
                     d.Cantidad,
                     d.CostoUnitario
-                })
+                }).ToList()
             })
             .ToListAsync();
 
-        return Ok(compras);
+        // Los cálculos con el domicilio se hacen en memoria
+        var resultado = compras.Select(c =>
+        {
+            var totalPrendas = c.Detalles.Sum(d => d.Cantidad);
+            var envioPorPrenda = totalPrendas > 0 ? Math.Round(c.CostoEnvio / totalPrendas, 2) : 0m;
+
+            return new
+            {
+                c.Id,
+                c.Fecha,
+                c.FechaRecepcion,
+                c.Proveedor,
+                c.Estado,
+                c.Notas,
+                c.CostoEnvio,
+                EnvioPorPrenda = envioPorPrenda,
+                TotalProductos = c.Detalles.Sum(d => d.Cantidad * d.CostoUnitario),
+                TotalConEnvio = c.Detalles.Sum(d => d.Cantidad * d.CostoUnitario) + c.CostoEnvio,
+                Detalles = c.Detalles.Select(d => new
+                {
+                    d.Id,
+                    d.Producto,
+                    d.Talla,
+                    d.Color,
+                    d.Cantidad,
+                    d.CostoUnitario,
+                    CostoRealUnitario = d.CostoUnitario + envioPorPrenda
+                })
+            };
+        });
+
+        return Ok(resultado);
     }
 
     [HttpPost]
@@ -66,6 +99,9 @@ public class ComprasController(AppDbContext db) : ControllerBase
 
         if (request.Detalles.Any(d => d.CostoUnitario < 0))
             return BadRequest("El costo unitario no puede ser negativo.");
+
+        if (request.CostoEnvio is < 0)
+            return BadRequest("El costo del domicilio no puede ser negativo.");
 
         // El proveedor debe existir y ser de este negocio
         var proveedorValido = await db.Proveedores.AnyAsync(p =>
@@ -89,6 +125,7 @@ public class ComprasController(AppDbContext db) : ControllerBase
             NegocioId = negocioId,
             ProveedorId = request.ProveedorId,
             Fecha = request.Fecha,
+            CostoEnvio = request.CostoEnvio ?? 0m,
             Notas = string.IsNullOrWhiteSpace(request.Notas) ? null : request.Notas.Trim(),
             Estado = EstadoCompra.Pedida,
             CreadoPorUsuarioId = usuarioId,
@@ -128,6 +165,12 @@ public class ComprasController(AppDbContext db) : ControllerBase
         if (request.FechaRecepcion == default || request.FechaRecepcion < compra.Fecha)
             return BadRequest("La fecha de recepción no puede ser anterior a la fecha del pedido.");
 
+        if (request.CostoEnvio is < 0)
+            return BadRequest("El costo del domicilio no puede ser negativo.");
+
+        // Si no se indica un domicilio nuevo, se conserva el que tenía la compra
+        var costoEnvio = request.CostoEnvio ?? compra.CostoEnvio;
+
         // Todo o nada: cambio de estado + entradas al inventario en una sola transacción
         await using var transaccion = await db.Database.BeginTransactionAsync();
 
@@ -136,7 +179,8 @@ public class ComprasController(AppDbContext db) : ControllerBase
             .Where(c => c.Id == compraId && c.NegocioId == negocioId && c.Estado == EstadoCompra.Pedida)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(c => c.Estado, EstadoCompra.Recibida)
-                .SetProperty(c => c.FechaRecepcion, request.FechaRecepcion));
+                .SetProperty(c => c.FechaRecepcion, request.FechaRecepcion)
+                .SetProperty(c => c.CostoEnvio, costoEnvio));
 
         if (actualizadas == 0)
             return Conflict("La compra ya fue procesada.");
@@ -158,6 +202,6 @@ public class ComprasController(AppDbContext db) : ControllerBase
         await db.SaveChangesAsync();
         await transaccion.CommitAsync();
 
-        return Ok(new { compra.Id, Estado = EstadoCompra.Recibida.ToString() });
+        return Ok(new { compra.Id, Estado = EstadoCompra.Recibida.ToString(), CostoEnvio = costoEnvio });
     }
 }

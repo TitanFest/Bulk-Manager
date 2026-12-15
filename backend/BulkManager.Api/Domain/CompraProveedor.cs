@@ -23,6 +23,10 @@ public class CompraProveedor
     // Día en que llegó (solo cuando el estado es Recibida)
     public DateOnly? FechaRecepcion { get; set; }
 
+    // Total pagado por el domicilio de todo el pedido (0 si no hubo o aún no se sabe).
+    // Se reparte en partes iguales entre todas las prendas del pedido.
+    public decimal CostoEnvio { get; set; }
+
     public string? Notas { get; set; }
     public EstadoCompra Estado { get; set; } = EstadoCompra.Pedida;
 
