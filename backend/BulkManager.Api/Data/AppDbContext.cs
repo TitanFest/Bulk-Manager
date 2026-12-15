@@ -237,11 +237,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         modelBuilder.Entity<Cliente>(e =>
         {
             e.Property(c => c.Nombre).HasMaxLength(150).IsRequired();
+            e.Property(c => c.Documento).HasMaxLength(20);
             e.Property(c => c.Telefono).HasMaxLength(30);
             e.Property(c => c.Notas).HasMaxLength(500);
 
             // Dos clientes pueden llamarse igual (dos "Juan"): el nombre no es único
             e.HasIndex(c => new { c.NegocioId, c.Nombre });
+
+            // El documento, si existe, no se repite dentro del negocio
+            // (PostgreSQL permite varios valores vacíos en un índice único)
+            e.HasIndex(c => new { c.NegocioId, c.Documento }).IsUnique();
 
             // Para que las ventas puedan referenciar (NegocioId, Id)
             e.HasAlternateKey(c => new { c.NegocioId, c.Id });

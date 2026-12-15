@@ -66,6 +66,10 @@ namespace BulkManager.Api.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Documento")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<int>("NegocioId")
                         .HasColumnType("integer");
 
@@ -85,6 +89,9 @@ namespace BulkManager.Api.Migrations
                     b.HasKey("Id");
 
                     b.HasAlternateKey("NegocioId", "Id");
+
+                    b.HasIndex("NegocioId", "Documento")
+                        .IsUnique();
 
                     b.HasIndex("NegocioId", "Nombre");
 
