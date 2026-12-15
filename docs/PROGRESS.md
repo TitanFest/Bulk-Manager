@@ -15,9 +15,6 @@
 - Restos de la plantilla eliminados.
 - Clientes por negocio (`GET` y `POST`). El documento (cédula, NIT u otro) es opcional, se normaliza sin puntos ni espacios y es único dentro del negocio. El nombre no es único (pueden existir dos clientes con el mismo nombre). Comprobado con 5 casos.
 
-## Hecho pero sin endpoints
-- Entidad `Cliente` por negocio, migrada a la base de datos (`CrearClientes`). Falta el controlador.
-
 ## Pendiente
 - Historial por cliente (compras y deudas por venta), cuando existan las ventas.
 - Ventas con líneas: descuento de stock, descuentos por valor o porcentaje, precio de lista, precio final cobrado y costo del lote guardados como foto.
@@ -40,7 +37,7 @@
 - Falta probar que un usuario con acceso solo a un negocio no pueda leer el otro (usuario de prueba adicional).
 
 ## Siguiente paso
-Ventas con líneas y descuentos (stock, precio de lista, descuento, precio final y costo del lote como foto)
+Ventas con líneas y descuentos (stock, precio de lista, descuento, precio final y costo del lote como foto).
 
 ## Reglas de negocio por implementar
 - Los dueños son administradores: pueden aplicar descuentos libremente (no se restringe por rol).
