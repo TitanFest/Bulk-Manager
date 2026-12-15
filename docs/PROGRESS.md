@@ -13,12 +13,13 @@
 - Inventario inicial (`POST .../inventario/inicial`, una vez por variante, costo y proveedor opcionales) y ajustes de stock (`POST .../inventario/ajustes`, motivo obligatorio, confirmación exigida por el servidor, sin stock negativo). Comprobados con 6 casos.
 - Frontend: login, selector de negocio y lista de categorías, con manejo de errores de red.
 - Restos de la plantilla eliminados.
+- Clientes por negocio (`GET` y `POST`). El documento (cédula, NIT u otro) es opcional, se normaliza sin puntos ni espacios y es único dentro del negocio. El nombre no es único (pueden existir dos clientes con el mismo nombre). Comprobado con 5 casos.
 
 ## Hecho pero sin endpoints
 - Entidad `Cliente` por negocio, migrada a la base de datos (`CrearClientes`). Falta el controlador.
 
 ## Pendiente
-- Clientes: `GET` y `POST`, e historial (compras y deudas por cliente).
+- Historial por cliente (compras y deudas por venta), cuando existan las ventas.
 - Ventas con líneas: descuento de stock, descuentos por valor o porcentaje, precio de lista, precio final cobrado y costo del lote guardados como foto.
 - Pagos y abonos de ventas (saldo calculado, no guardado).
 - Mostrar el inventario inicial (con proveedor y costo, si se conocen) como lote en la consulta de stock.
@@ -39,7 +40,7 @@
 - Falta probar que un usuario con acceso solo a un negocio no pueda leer el otro (usuario de prueba adicional).
 
 ## Siguiente paso
-Controlador de clientes (`GET` y `POST`) y luego el módulo de ventas, en tres partes: clientes, venta con líneas y descuentos, y pagos.
+Ventas con líneas y descuentos (stock, precio de lista, descuento, precio final y costo del lote como foto)
 
 ## Reglas de negocio por implementar
 - Los dueños son administradores: pueden aplicar descuentos libremente (no se restringe por rol).
