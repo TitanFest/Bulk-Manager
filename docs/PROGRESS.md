@@ -1,61 +1,79 @@
 # Progreso
 
-Última actualización: 2026-12-16.
+Última actualización: 2026-12-16 (revisada contra el código).
 
 ## Hecho y comprobado
-- Pagos y abonos de ventas (`GET` y `POST .../ventas/{id}/pagos`, `POST .../pagos/{id}/anular`): el saldo se calcula (total cobrado − pagos no anulados), no se permite pagar más que el saldo ni pagar una venta anulada, y un pago no se edita ni se borra, se anula. Comprobado con abonos parciales, exceso de saldo y doble anulación.
+
 - Repositorio, estructura y PostgreSQL en Docker Compose.
 - Entidades `Negocio` (con Bulk y Bulk Women sembrados), `Categoria`, `Producto` y `VarianteProducto`, con claves foráneas compuestas por negocio.
 - Identidad: login/logout/`me` por cookie y usuario de desarrollo.
 - Política `AccesoNegocio`: comprobada con 401 (sin sesión) y 403 (sin acceso).
 - `GET` y `POST` de categorías, productos con variantes, proveedores y compras, todos por negocio.
-- Compras con estados (`Pedida`, `Recibida`, `NoRecibida`, `Cancelada`, `Anulada`). `POST .../compras/{id}/recibir` comprobado: crea una entrada de inventario por línea (lote) y rechaza recibir dos veces la misma compra.
-- Inventario: tabla de movimientos y consulta de stock `GET .../inventario` (stock por variante y desglose por lote con proveedor y costo).
-- Inventario inicial (`POST .../inventario/inicial`, una vez por variante, costo y proveedor opcionales) y ajustes de stock (`POST .../inventario/ajustes`, motivo obligatorio, confirmación exigida por el servidor, sin stock negativo). Comprobados con 6 casos.
-- Frontend: login, selector de negocio y lista de categorías, con manejo de errores de red.
+- Compras con estados (`Pedida`, `Recibida`, `NoRecibida`, `Cancelada`, `Anulada`). Hoy solo está implementado el paso `Pedida` → `Recibida` (`POST .../compras/{id}/recibir`): crea una entrada de inventario por línea (lote) y rechaza recibir dos veces la misma compra.
+- Domicilio en las compras (`CostoEnvio`): se indica al crear la compra o al recibirla, y se reparte en partes iguales entre las prendas del pedido. El listado muestra el costo real por prenda (`CostoRealUnitario`).
+- Inventario: tabla de movimientos y consulta de stock `GET .../inventario` (stock por variante y desglose por lote de compra con proveedor y costo).
+- Inventario inicial (`POST .../inventario/inicial`, una vez por variante, costo y proveedor opcionales) y ajustes de stock (`POST .../inventario/ajustes`, motivo obligatorio, confirmación exigida por el servidor, sin stock negativo).
+- Clientes por negocio (`GET` y `POST`). El documento es opcional, se normaliza sin puntos ni espacios y es único dentro del negocio. El nombre no es único.
+- Ventas (`GET` y `POST .../ventas`): líneas con precio de lista, descuento por línea y descuento sobre el total (en valor o porcentaje, repartido entre las líneas), cliente opcional y salida de stock FIFO en una transacción serializable. Cada salida guarda el lote de origen y su costo real (con domicilio). Se devuelve la ganancia por línea y por venta; si el costo es desconocido, queda `null`.
+- Pagos y abonos de ventas (`GET` y `POST .../ventas/{id}/pagos`, `POST .../pagos/{id}/anular`): el saldo se calcula, no se permite pagar más que el saldo ni pagar una venta anulada, y un pago no se edita ni se borra, se anula.
+- Frontend: login, selector de negocio y lista de categorías, con manejo de errores de red. Es lo único que existe del frontend.
 - Restos de la plantilla eliminados.
-- Clientes por negocio (`GET` y `POST`). El documento (cédula, NIT u otro) es opcional, se normaliza sin puntos ni espacios y es único dentro del negocio. El nombre no es único (pueden existir dos clientes con el mismo nombre). Comprobado con 5 casos.
-- Domicilio en las compras (`CostoEnvio`): se indica al crear la compra o al recibirla, y se reparte en partes iguales entre las prendas del pedido. El listado de compras muestra el costo real por prenda (`CostoRealUnitario` = costo del proveedor + su parte del domicilio). Comprobado con un pedido de 10 prendas.
-- Ventas (`GET` y `POST .../ventas`): líneas con precio de lista, descuento por línea y descuento sobre el total (en valor o porcentaje, repartido entre las líneas sin perder pesos), cliente opcional y salida de stock FIFO en una transacción serializable. Cada salida guarda el lote de origen y su costo real (con domicilio). Se devuelve la ganancia por línea y por venta; si el costo es desconocido, queda `null`. Comprobado: venta desde dos lotes, descuentos, prenda sin costo, stock insuficiente (409) y descuento inválido (400).
-
 
 ## Pendiente
+
 - Registrar pagos al crear la venta, y exigir cliente cuando quede saldo pendiente.
 - Historial por cliente: sus compras y las ventas en las que debe dinero.
 - Anular una venta (devuelve el stock con movimientos `AnulacionVenta`).
-- Pruebas automáticas del `AsignadorDeLotes` y de la repartición de descuentos.
-- Historial por cliente (compras y deudas por venta), cuando existan las ventas.
-- Ventas con líneas: descuento de stock, descuentos por valor o porcentaje, precio de lista, precio final cobrado y costo del lote guardados como foto.
-- Pagos y abonos de ventas (saldo calculado, no guardado).
-- Mostrar el inventario inicial (con proveedor y costo, si se conocen) como lote en la consulta de stock.
 - Compras: marcar `NoRecibida` y `Cancelada` (el efecto en dinero llega con caja) y anulación.
 - Pagos a proveedores (deuda por compra).
 - Saldo inicial de caja, caja, gastos y retiros.
+- Mostrar el inventario inicial y los ajustes en el desglose por lote de `GET .../inventario`.
+- Pruebas automáticas: `AsignadorDeLotes`, repartición de descuentos, aislamiento entre negocios, stock y pagos.
 - Pantallas del frontend: productos, proveedores, compras, inventario, clientes y ventas.
 - Dashboard y reportes (módulo financiero).
-- Pruebas automáticas (aislamiento entre negocios, stock, pagos).
 - Despliegue en VPS y backups.
 
 ## Deuda conocida
+
+### Seguridad
+
+- Aplicar el rol (`Propietario` / `Empleado`): hoy solo se lee en `/me` y ningún endpoint lo exige. Hacerlo antes de crear usuarios empleados.
+- `GET /api/negocios` no tiene `[Authorize]` y el frontend no lo usa: protegerlo o eliminarlo.
 - Cambiar la clave del usuario de desarrollo (se compartió en un chat).
-- SonarCloud: confirmar que la alerta de "request forgery" en `App.tsx` quedó marcada como falso positivo y que el Quality Gate pasa.
-- Refactor: `AppDbContext.cs` supera las 250 líneas; evaluar dividirlo en una configuración por entidad (`IEntityTypeConfiguration<T>`), sin cambiar el modelo ni crear migración.
+- Antes de desplegar: cookie con `SecurePolicy` explícita y revisar `AllowedHosts`.
+
+### Consistencia de datos
+
+- `GET .../inventario` solo muestra lotes de compras recibidas y su `Quedan` ignora el inventario inicial y los ajustes, mientras que `AsignadorDeLotes` sí los considera. El `Stock` total puede no coincidir con la suma de los `Quedan`.
+- `PrecioConDescuento` y la repartición del descuento total están dentro de `VentasController.Crear`: extraerlas a una clase propia para poder probarlas.
+- Caso límite en la repartición del descuento total: con valores muy pequeños la última línea puede quedar con descuento negativo (ejemplo: líneas de 3, 3, 3 y 1 con descuento de 5), lo que viola el `CHECK` y devolvería 500. Improbable con precios reales; cubrir con una prueba.
+- El domicilio por prenda se redondea a 2 decimales, por lo que la suma repartida puede diferir del total pagado por centavos.
+- El inventario inicial "una vez por variante" solo se valida en código, sin restricción única en la base de datos.
+- Anular un pago no registra quién lo anuló ni cuándo.
+
+### Código
+
+- `InventarioController.Ajustar` no captura el error de serialización (40001) y respondería 500 en lugar de 409.
+- `EsConflictoDeConcurrencia` está duplicada en `VentasController` y `PagosVentaController`.
+- `AppDbContext.cs` supera las 380 líneas: evaluar dividirlo en una configuración por entidad (`IEntityTypeConfiguration&lt;T&gt;`), sin cambiar el modelo ni crear migración.
 - Advertencias NU1902/NU1903 por una dependencia de las herramientas de EF.
 - `dotnet-ef` en 10.0.0 y el runtime en 10.0.16 (actualizar la herramienta).
-- Falta probar que un usuario con acceso solo a un negocio no pueda leer el otro (usuario de prueba adicional).
+
+### Otros
+
+- SonarCloud: confirmar que la alerta de "request forgery" en `App.tsx` quedó marcada como falso positivo y que el Quality Gate pasa.
 
 ## Siguiente paso
-Pago inicial al crear la venta (cliente obligatorio si queda saldo) e historial de deudas por cliente.
+
+Crear el proyecto de pruebas (xUnit) y escribir las pruebas de `AsignadorDeLotes.Asignar` (FIFO con varios lotes, stock insuficiente, cantidad exacta). Después, extraer el cálculo de descuentos y probarlo. Luego, pago inicial al crear la venta.
 
 ## Reglas de negocio por implementar
-- Los dueños son administradores: pueden aplicar descuentos libremente (no se restringe por rol).
-- Los dueños pueden corregir el stock mediante ajustes (con motivo y confirmación extra); nunca se edita el número directamente.
-- Carga de inventario inicial (costo y proveedor opcionales: si no se saben, quedan sin dato, no en cero) y saldo inicial de caja.
+
+- Los dueños son administradores: pueden aplicar descuentos libremente y corregir el stock mediante ajustes. Falta que el servidor aplique el rol.
+- Saldo inicial de caja como movimiento propio.
 - Pedido no recibido (robo o extravío): el dinero se da por perdido. Pedido cancelado: el dinero se devuelve.
 - Ventas:
-  - Se puede ver, por cliente, qué ha comprado y en qué venta concreta debe dinero.
-  - Pagos parciales (abonos) que se suman hasta saldar la venta; el cliente es obligatorio cuando queda saldo pendiente.
-  - Descuento por línea, en valor o en porcentaje, con motivo opcional; la venta registra el precio realmente cobrado.
-  - Cada línea guarda como foto: precio de lista, descuento, precio final y costo unitario del lote. Ganancia de la línea = (precio final − costo) × cantidad; la de la venta es la suma de sus líneas.
-  - Si el costo es desconocido (inventario inicial sin costo), la ganancia queda como desconocida, no como si todo fuera ganancia.
+  - Ver, por cliente, qué ha comprado y en qué venta concreta debe dinero.
+  - El cliente es obligatorio cuando queda saldo pendiente.
+  - Anulación de ventas.
 - Módulo financiero: rendimiento por día, mes y año, por prenda y por categoría, con gráficos.
