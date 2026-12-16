@@ -49,6 +49,7 @@ Cada decisión indica qué se decidió y por qué. Última revisión: 2026-12-13
 - El repositorio de GitHub es la fuente de verdad del proyecto.
 
 ## Ventas
+- Los pagos son registros propios (`PagoVenta`); el saldo se calcula y nunca se guarda. Un pago no se edita ni se borra: se anula, y un pago anulado no cuenta. Los abonos se registran en transacción serializable para que dos simultáneos no excedan el saldo.
 - Descuento por línea (valor por prenda o porcentaje) y descuento sobre el total; el del total se reparte entre las líneas en proporción a su valor, y la última absorbe el redondeo.
 - Cada línea guarda como foto el precio de lista, el descuento y el precio final cobrado; la ganancia se calcula sobre lo cobrado.
 - Una línea puede salir de varios lotes: cada salida es un movimiento con su lote de origen y su costo real. El costo de la línea es la suma de sus salidas.

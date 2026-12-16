@@ -1,8 +1,9 @@
 # Progreso
 
-Última actualización: 2026-12-14.
+Última actualización: 2026-12-16.
 
 ## Hecho y comprobado
+- Pagos y abonos de ventas (`GET` y `POST .../ventas/{id}/pagos`, `POST .../pagos/{id}/anular`): el saldo se calcula (total cobrado − pagos no anulados), no se permite pagar más que el saldo ni pagar una venta anulada, y un pago no se edita ni se borra, se anula. Comprobado con abonos parciales, exceso de saldo y doble anulación.
 - Repositorio, estructura y PostgreSQL en Docker Compose.
 - Entidades `Negocio` (con Bulk y Bulk Women sembrados), `Categoria`, `Producto` y `VarianteProducto`, con claves foráneas compuestas por negocio.
 - Identidad: login/logout/`me` por cookie y usuario de desarrollo.
@@ -17,7 +18,10 @@
 - Domicilio en las compras (`CostoEnvio`): se indica al crear la compra o al recibirla, y se reparte en partes iguales entre las prendas del pedido. El listado de compras muestra el costo real por prenda (`CostoRealUnitario` = costo del proveedor + su parte del domicilio). Comprobado con un pedido de 10 prendas.
 - Ventas (`GET` y `POST .../ventas`): líneas con precio de lista, descuento por línea y descuento sobre el total (en valor o porcentaje, repartido entre las líneas sin perder pesos), cliente opcional y salida de stock FIFO en una transacción serializable. Cada salida guarda el lote de origen y su costo real (con domicilio). Se devuelve la ganancia por línea y por venta; si el costo es desconocido, queda `null`. Comprobado: venta desde dos lotes, descuentos, prenda sin costo, stock insuficiente (409) y descuento inválido (400).
 
+
 ## Pendiente
+- Registrar pagos al crear la venta, y exigir cliente cuando quede saldo pendiente.
+- Historial por cliente: sus compras y las ventas en las que debe dinero.
 - Anular una venta (devuelve el stock con movimientos `AnulacionVenta`).
 - Pruebas automáticas del `AsignadorDeLotes` y de la repartición de descuentos.
 - Historial por cliente (compras y deudas por venta), cuando existan las ventas.
@@ -41,7 +45,7 @@
 - Falta probar que un usuario con acceso solo a un negocio no pueda leer el otro (usuario de prueba adicional).
 
 ## Siguiente paso
-Ventas: entidades Venta y DetalleVenta, y cambios en MovimientoInventario (línea de venta y lote de origen)
+Pago inicial al crear la venta (cliente obligatorio si queda saldo) e historial de deudas por cliente.
 
 ## Reglas de negocio por implementar
 - Los dueños son administradores: pueden aplicar descuentos libremente (no se restringe por rol).
