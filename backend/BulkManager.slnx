@@ -2,4 +2,5 @@
   <Folder Name="/BulkManager.Api/">
     <Project Path="BulkManager.Api/BulkManager.Api.csproj" />
   </Folder>
+  <Project Path="BulkManager.Tests/BulkManager.Tests.csproj" />
 </Solution>
