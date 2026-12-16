@@ -375,6 +375,60 @@ namespace BulkManager.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BulkManager.Api.Domain.PagoVenta", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Anulado")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreadoPorUsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Metodo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("NegocioId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Notas")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("VentaId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("NegocioId", "Id");
+
+                    b.HasIndex("CreadoPorUsuarioId");
+
+                    b.HasIndex("NegocioId", "VentaId");
+
+                    b.ToTable("PagosVenta", t =>
+                        {
+                            t.HasCheckConstraint("ck_pago_venta_monto", "\"Monto\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("BulkManager.Api.Domain.Producto", b =>
                 {
                     b.Property<int>("Id")
@@ -916,6 +970,24 @@ namespace BulkManager.Api.Migrations
                     b.Navigation("Proveedor");
 
                     b.Navigation("VarianteProducto");
+                });
+
+            modelBuilder.Entity("BulkManager.Api.Domain.PagoVenta", b =>
+                {
+                    b.HasOne("BulkManager.Api.Domain.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("CreadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BulkManager.Api.Domain.Venta", "Venta")
+                        .WithMany()
+                        .HasForeignKey("NegocioId", "VentaId")
+                        .HasPrincipalKey("NegocioId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Venta");
                 });
 
             modelBuilder.Entity("BulkManager.Api.Domain.Producto", b =>

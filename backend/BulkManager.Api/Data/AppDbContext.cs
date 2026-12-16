@@ -19,6 +19,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Cliente> Clientes => Set<Cliente>();
     public DbSet<Venta> Ventas => Set<Venta>();
     public DbSet<DetalleVenta> DetallesVenta => Set<DetalleVenta>();
+    public DbSet<PagoVenta> PagosVenta => Set<PagoVenta>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -356,6 +357,35 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(d => new { d.NegocioId, d.VarianteProductoId })
                 .HasPrincipalKey(v => new { v.NegocioId, v.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PagoVenta>(e =>
+        {
+            e.Property(p => p.Monto).HasPrecision(18, 2);
+            e.Property(p => p.Metodo).HasConversion<string>().HasMaxLength(20);
+            e.Property(p => p.Notas).HasMaxLength(300);
+
+            // La base de datos rechaza pagos en cero o negativos
+            e.ToTable(t => t.HasCheckConstraint("ck_pago_venta_monto", "\"Monto\" > 0"));
+
+            // Para sumar rápidamente los pagos de una venta
+            e.HasIndex(p => new { p.NegocioId, p.VentaId });
+
+            // Para que la caja pueda referenciar (NegocioId, Id) más adelante
+            e.HasAlternateKey(p => new { p.NegocioId, p.Id });
+
+            // La venta debe ser del mismo negocio que el pago
+            e.HasOne(p => p.Venta)
+                .WithMany()
+                .HasForeignKey(p => new { p.NegocioId, p.VentaId })
+                .HasPrincipalKey(v => new { v.NegocioId, v.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Trazabilidad: quién registró el pago
+            e.HasOne<Usuario>()
+                .WithMany()
+                .HasForeignKey(p => p.CreadoPorUsuarioId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }
