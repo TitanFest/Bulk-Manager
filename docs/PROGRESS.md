@@ -15,9 +15,11 @@
 - Restos de la plantilla eliminados.
 - Clientes por negocio (`GET` y `POST`). El documento (cédula, NIT u otro) es opcional, se normaliza sin puntos ni espacios y es único dentro del negocio. El nombre no es único (pueden existir dos clientes con el mismo nombre). Comprobado con 5 casos.
 - Domicilio en las compras (`CostoEnvio`): se indica al crear la compra o al recibirla, y se reparte en partes iguales entre las prendas del pedido. El listado de compras muestra el costo real por prenda (`CostoRealUnitario` = costo del proveedor + su parte del domicilio). Comprobado con un pedido de 10 prendas.
+- Ventas (`GET` y `POST .../ventas`): líneas con precio de lista, descuento por línea y descuento sobre el total (en valor o porcentaje, repartido entre las líneas sin perder pesos), cliente opcional y salida de stock FIFO en una transacción serializable. Cada salida guarda el lote de origen y su costo real (con domicilio). Se devuelve la ganancia por línea y por venta; si el costo es desconocido, queda `null`. Comprobado: venta desde dos lotes, descuentos, prenda sin costo, stock insuficiente (409) y descuento inválido (400).
 
 ## Pendiente
-- Guardar el costo real (con domicilio) de cada lote como foto en los movimientos de entrada, para que las ventas lo usen al calcular la ganancia.
+- Anular una venta (devuelve el stock con movimientos `AnulacionVenta`).
+- Pruebas automáticas del `AsignadorDeLotes` y de la repartición de descuentos.
 - Historial por cliente (compras y deudas por venta), cuando existan las ventas.
 - Ventas con líneas: descuento de stock, descuentos por valor o porcentaje, precio de lista, precio final cobrado y costo del lote guardados como foto.
 - Pagos y abonos de ventas (saldo calculado, no guardado).

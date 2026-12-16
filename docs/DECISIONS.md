@@ -47,3 +47,10 @@ Cada decisión indica qué se decidió y por qué. Última revisión: 2026-12-13
 - Commits convencionales (`feat`, `fix`, `chore`, `docs`, `refactor`, `test`).
 - Un solo repo (monorepo): `backend/`, `frontend/`, `docs/`.
 - El repositorio de GitHub es la fuente de verdad del proyecto.
+
+## Ventas
+- Descuento por línea (valor por prenda o porcentaje) y descuento sobre el total; el del total se reparte entre las líneas en proporción a su valor, y la última absorbe el redondeo.
+- Cada línea guarda como foto el precio de lista, el descuento y el precio final cobrado; la ganancia se calcula sobre lo cobrado.
+- Una línea puede salir de varios lotes: cada salida es un movimiento con su lote de origen y su costo real. El costo de la línea es la suma de sus salidas.
+- Orden de salida FIFO: primero el inventario inicial, luego los lotes de compra por fecha. El vendedor no elige lote.
+- Costo desconocido (inventario inicial sin costo): la ganancia queda sin calcular, nunca se asume que todo es ganancia.
