@@ -16,6 +16,7 @@
 - Clientes por negocio (`GET` y `POST`). El documento es opcional, se normaliza sin puntos ni espacios y es único dentro del negocio. El nombre no es único.
 - Ventas (`GET` y `POST .../ventas`): líneas con precio de lista, descuento por línea y descuento sobre el total (en valor o porcentaje, repartido entre las líneas), cliente opcional y salida de stock FIFO en una transacción serializable. Cada salida guarda el lote de origen y su costo real (con domicilio). Se devuelve la ganancia por línea y por venta; si el costo es desconocido, queda `null`.
 - Pagos y abonos de ventas (`GET` y `POST .../ventas/{id}/pagos`, `POST .../pagos/{id}/anular`): el saldo se calcula, no se permite pagar más que el saldo ni pagar una venta anulada, y un pago no se edita ni se borra, se anula.
+- Proyecto de pruebas `BulkManager.Tests` (xUnit) con tres pruebas de `AsignadorDeLotes.Asignar`: FIFO con varios lotes, stock insuficiente y cantidad exacta.
 - Frontend: login, selector de negocio y lista de categorías, con manejo de errores de red. Es lo único que existe del frontend.
 - Restos de la plantilla eliminados.
 
@@ -28,7 +29,7 @@
 - Pagos a proveedores (deuda por compra).
 - Saldo inicial de caja, caja, gastos y retiros.
 - Mostrar el inventario inicial y los ajustes en el desglose por lote de `GET .../inventario`.
-- Pruebas automáticas: `AsignadorDeLotes`, repartición de descuentos, aislamiento entre negocios, stock y pagos.
+- Más pruebas automáticas: `CargarLotesAsync`, repartición de descuentos, aislamiento entre negocios, stock y pagos.
 - Pantallas del frontend: productos, proveedores, compras, inventario, clientes y ventas.
 - Dashboard y reportes (módulo financiero).
 - Despliegue en VPS y backups.
@@ -65,7 +66,7 @@
 
 ## Siguiente paso
 
-Crear el proyecto de pruebas (xUnit) y escribir las pruebas de `AsignadorDeLotes.Asignar` (FIFO con varios lotes, stock insuficiente, cantidad exacta). Después, extraer el cálculo de descuentos y probarlo. Luego, pago inicial al crear la venta.
+Extraer el cálculo de descuentos (`PrecioConDescuento` y la repartición del descuento total) de `VentasController.Crear` a una clase propia y probarlo, incluido el caso límite de descuento negativo. Después, pago inicial al crear la venta.
 
 ## Reglas de negocio por implementar
 
