@@ -17,6 +17,11 @@ public record CrearDetalleVentaRequest(
     decimal ValorDescuento,
     string? MotivoDescuento);
 
+public record CrearPagoInicialRequest(
+    decimal Monto,
+    string? Metodo,
+    string? Notas);
+
 public record CrearVentaRequest(
     int? ClienteId,
     DateOnly Fecha,
@@ -24,7 +29,8 @@ public record CrearVentaRequest(
     string? TipoDescuento,
     decimal ValorDescuento,
     string? MotivoDescuento,
-    List<CrearDetalleVentaRequest> Detalles);
+    List<CrearDetalleVentaRequest> Detalles,
+    List<CrearPagoInicialRequest>? Pagos = null);
 
 [ApiController]
 [Authorize(Policy = "AccesoNegocio")]
@@ -203,6 +209,32 @@ public class VentasController(AppDbContext db) : ControllerBase
         for (var i = 0; i < lineas.Count; i++)
             lineas[i].DescuentoVentaAsignado = repartos[i];
 
+        // Pagos recibidos al momento de la venta
+        var pagosIniciales = new List<PagoVenta>();
+        foreach (var p in request.Pagos ?? new List<CrearPagoInicialRequest>())
+        {
+            var metodo = MetodoPago.Efectivo;
+            if (!string.IsNullOrWhiteSpace(p.Metodo) &&
+                !(Enum.TryParse(p.Metodo.Trim(), ignoreCase: true, out metodo) && Enum.IsDefined(metodo)))
+                return BadRequest("El método de pago no es válido (Efectivo, Transferencia u Otro).");
+
+            pagosIniciales.Add(new PagoVenta
+            {
+                NegocioId = negocioId,
+                Fecha = request.Fecha,
+                Monto = p.Monto,
+                Metodo = metodo,
+                Notas = Limpiar(p.Notas),
+                CreadoPorUsuarioId = usuarioId
+            });
+        }
+
+        var errorPagos = ReglasDePago.Validar(
+            subtotal - descuentoTotal,
+            pagosIniciales.Select(p => p.Monto).ToList(),
+            request.ClienteId is not null);
+        if (errorPagos is not null) return BadRequest(errorPagos);
+
         // Serializable: si dos ventas llegan a la vez, no pueden vender la misma prenda dos veces
         await using var transaccion = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
 
@@ -263,6 +295,13 @@ public class VentasController(AppDbContext db) : ControllerBase
                 }
             }
 
+            // Los pagos se guardan en la misma transacción que la venta y el stock
+            foreach (var pago in pagosIniciales)
+            {
+                pago.VentaId = venta.Id;
+                db.PagosVenta.Add(pago);
+            }
+
             await db.SaveChangesAsync();
             await transaccion.CommitAsync();
 
@@ -294,6 +333,8 @@ public class VentasController(AppDbContext db) : ControllerBase
                 Subtotal = subtotal,
                 DescuentoTotal = descuentoTotal,
                 Total = subtotal - descuentoTotal,
+                Pagado = pagosIniciales.Sum(p => p.Monto),
+                Saldo = subtotal - descuentoTotal - pagosIniciales.Sum(p => p.Monto),
                 GananciaConocida = detallesRespuesta.Where(d => d.Ganancia != null).Sum(d => d.Ganancia!.Value),
                 HayCostosDesconocidos = detallesRespuesta.Any(d => d.Ganancia == null),
                 Detalles = detallesRespuesta
@@ -317,27 +358,6 @@ public class VentasController(AppDbContext db) : ControllerBase
         }
 
         return Enum.TryParse(texto.Trim(), ignoreCase: true, out tipo) && Enum.IsDefined(tipo);
-    }
-
-    // Precio de cada prenda después del descuento de la línea
-    private static (decimal? Precio, string? Error) PrecioConDescuento(
-        decimal lista, TipoDescuento tipo, decimal valor)
-    {
-        switch (tipo)
-        {
-            case TipoDescuento.Valor:
-                if (valor < 0 || valor > lista)
-                    return (null, "El descuento por valor no puede ser negativo ni mayor que el precio de lista.");
-                return (lista - valor, null);
-
-            case TipoDescuento.Porcentaje:
-                if (valor < 0 || valor > 100)
-                    return (null, "El porcentaje de descuento debe estar entre 0 y 100.");
-                return (Math.Round(lista * (100 - valor) / 100, 0, MidpointRounding.AwayFromZero), null);
-
-            default:
-                return (lista, null);
-        }
     }
 
     private static string? Limpiar(string? texto) =>
