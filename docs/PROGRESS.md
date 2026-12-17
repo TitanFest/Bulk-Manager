@@ -16,7 +16,8 @@
 - Clientes por negocio (`GET` y `POST`). El documento es opcional, se normaliza sin puntos ni espacios y es único dentro del negocio. El nombre no es único.
 - Ventas (`GET` y `POST .../ventas`): líneas con precio de lista, descuento por línea y descuento sobre el total (en valor o porcentaje, repartido entre las líneas), cliente opcional y salida de stock FIFO en una transacción serializable. Cada salida guarda el lote de origen y su costo real (con domicilio). Se devuelve la ganancia por línea y por venta; si el costo es desconocido, queda `null`.
 - Pagos y abonos de ventas (`GET` y `POST .../ventas/{id}/pagos`, `POST .../pagos/{id}/anular`): el saldo se calcula, no se permite pagar más que el saldo ni pagar una venta anulada, y un pago no se edita ni se borra, se anula.
-- Proyecto de pruebas `BulkManager.Tests` (xUnit) con tres pruebas de `AsignadorDeLotes.Asignar`: FIFO con varios lotes, stock insuficiente y cantidad exacta.
+- Proyecto de pruebas `BulkManager.Tests` (xUnit) con pruebas de `AsignadorDeLotes.Asignar`: FIFO con varios lotes, stock insuficiente y cantidad exacta.
+- `CalculadorDeDescuentos` (`Services/`): precio con descuento de línea, descuento sobre el total y repartición entre líneas, con pruebas. La repartición redondea hacia abajo y da los pesos sueltos a las líneas con mayor decimal, así la suma es exacta y ninguna línea queda con descuento negativo.
 - Frontend: login, selector de negocio y lista de categorías, con manejo de errores de red. Es lo único que existe del frontend.
 - Restos de la plantilla eliminados.
 
@@ -29,7 +30,7 @@
 - Pagos a proveedores (deuda por compra).
 - Saldo inicial de caja, caja, gastos y retiros.
 - Mostrar el inventario inicial y los ajustes en el desglose por lote de `GET .../inventario`.
-- Más pruebas automáticas: `CargarLotesAsync`, repartición de descuentos, aislamiento entre negocios, stock y pagos.
+- Más pruebas automáticas: `CargarLotesAsync`, aislamiento entre negocios, stock y pagos.
 - Pantallas del frontend: productos, proveedores, compras, inventario, clientes y ventas.
 - Dashboard y reportes (módulo financiero).
 - Despliegue en VPS y backups.
@@ -46,8 +47,6 @@
 ### Consistencia de datos
 
 - `GET .../inventario` solo muestra lotes de compras recibidas y su `Quedan` ignora el inventario inicial y los ajustes, mientras que `AsignadorDeLotes` sí los considera. El `Stock` total puede no coincidir con la suma de los `Quedan`.
-- `PrecioConDescuento` y la repartición del descuento total están dentro de `VentasController.Crear`: extraerlas a una clase propia para poder probarlas.
-- Caso límite en la repartición del descuento total: con valores muy pequeños la última línea puede quedar con descuento negativo (ejemplo: líneas de 3, 3, 3 y 1 con descuento de 5), lo que viola el `CHECK` y devolvería 500. Improbable con precios reales; cubrir con una prueba.
 - El domicilio por prenda se redondea a 2 decimales, por lo que la suma repartida puede diferir del total pagado por centavos.
 - El inventario inicial "una vez por variante" solo se valida en código, sin restricción única en la base de datos.
 - Anular un pago no registra quién lo anuló ni cuándo.
@@ -66,7 +65,7 @@
 
 ## Siguiente paso
 
-Extraer el cálculo de descuentos (`PrecioConDescuento` y la repartición del descuento total) de `VentasController.Crear` a una clase propia y probarlo, incluido el caso límite de descuento negativo. Después, pago inicial al crear la venta.
+Pago inicial al crear la venta, y exigir cliente cuando quede saldo pendiente.
 
 ## Reglas de negocio por implementar
 
