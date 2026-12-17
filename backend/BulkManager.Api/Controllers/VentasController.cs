@@ -171,7 +171,7 @@ public class VentasController(AppDbContext db) : ControllerBase
             var lista = variantes[d.VarianteProductoId].PrecioVenta;
             var valorLinea = tipoLinea == TipoDescuento.Ninguno ? 0m : d.ValorDescuento;
 
-            var (precio, error) = PrecioConDescuento(lista, tipoLinea, valorLinea);
+            var (precio, error) = CalculadorDeDescuentos.PrecioConDescuento(lista, tipoLinea, valorLinea);
             if (error is not null) return BadRequest(error);
 
             lineas.Add(new DetalleVenta
@@ -190,46 +190,18 @@ public class VentasController(AppDbContext db) : ControllerBase
         // Descuento sobre el total de la venta ("te dejo todo en tanto")
         var subtotal = lineas.Sum(l => l.PrecioFinalUnitario * l.Cantidad);
         var valorVenta = tipoVenta == TipoDescuento.Ninguno ? 0m : request.ValorDescuento;
-        decimal descuentoTotal;
 
-        switch (tipoVenta)
-        {
-            case TipoDescuento.Valor:
-                if (valorVenta < 0 || valorVenta > subtotal)
-                    return BadRequest("El descuento del total no puede ser negativo ni mayor que el total de la venta.");
-                descuentoTotal = valorVenta;
-                break;
-            case TipoDescuento.Porcentaje:
-                if (valorVenta < 0 || valorVenta > 100)
-                    return BadRequest("El porcentaje del total debe estar entre 0 y 100.");
-                descuentoTotal = Math.Round(subtotal * valorVenta / 100, 0, MidpointRounding.AwayFromZero);
-                break;
-            default:
-                descuentoTotal = 0m;
-                break;
-        }
+        var (descuentoCalculado, errorDescuento) =
+            CalculadorDeDescuentos.DescuentoTotal(subtotal, tipoVenta, valorVenta);
+        if (errorDescuento is not null) return BadRequest(errorDescuento);
+        var descuentoTotal = descuentoCalculado!.Value;
 
-        // Se reparte entre las líneas en proporción a lo que vale cada una;
-        // la última absorbe el redondeo para que la suma sea exacta.
-        decimal repartido = 0m;
+        // Se reparte entre las líneas en proporción a lo que vale cada una
+        var repartos = CalculadorDeDescuentos.Repartir(
+            lineas.Select(l => l.PrecioFinalUnitario * l.Cantidad).ToList(), descuentoTotal);
+
         for (var i = 0; i < lineas.Count; i++)
-        {
-            decimal asignado;
-            if (i == lineas.Count - 1)
-            {
-                asignado = descuentoTotal - repartido;
-            }
-            else
-            {
-                var totalLinea = lineas[i].PrecioFinalUnitario * lineas[i].Cantidad;
-                asignado = subtotal == 0
-                    ? 0m
-                    : Math.Round(descuentoTotal * totalLinea / subtotal, 0, MidpointRounding.AwayFromZero);
-            }
-
-            lineas[i].DescuentoVentaAsignado = asignado;
-            repartido += asignado;
-        }
+            lineas[i].DescuentoVentaAsignado = repartos[i];
 
         // Serializable: si dos ventas llegan a la vez, no pueden vender la misma prenda dos veces
         await using var transaccion = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
