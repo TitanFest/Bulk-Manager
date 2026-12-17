@@ -64,4 +64,16 @@ public class AsignadorDeLotesTests
         Assert.Equal(5, porciones[1].Cantidad);
         Assert.All(lotes, l => Assert.Equal(0, l.Quedan));
     }
+
+    [Fact]
+    public void Repartir_ConLineasPequenas_SumaExactoYNingunaLineaExcedeSuValor()
+    {
+        var totales = new List<decimal> { 3m, 3m, 3m, 1m };
+
+        var repartos = CalculadorDeDescuentos.Repartir(totales, 5m);
+
+        Assert.Equal(5m, repartos.Sum());
+        for (var i = 0; i < totales.Count; i++)
+            Assert.True(repartos[i] <= totales[i], $"La línea {i} recibió {repartos[i]} y solo vale {totales[i]}");
+    }
 }
