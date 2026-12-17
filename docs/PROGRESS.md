@@ -1,6 +1,6 @@
 # Progreso
 
-Última actualización: 2026-12-16 (revisada contra el código).
+Última actualización: 2026-12-17 (revisada contra el código).
 
 ## Hecho y comprobado
 
@@ -16,6 +16,7 @@
 - Clientes por negocio (`GET` y `POST`). El documento es opcional, se normaliza sin puntos ni espacios y es único dentro del negocio. El nombre no es único.
 - Ventas (`GET` y `POST .../ventas`): líneas con precio de lista, descuento por línea y descuento sobre el total (en valor o porcentaje, repartido entre las líneas), cliente opcional y salida de stock FIFO en una transacción serializable. Cada salida guarda el lote de origen y su costo real (con domicilio). Se devuelve la ganancia por línea y por venta; si el costo es desconocido, queda `null`.
 - Pagos y abonos de ventas (`GET` y `POST .../ventas/{id}/pagos`, `POST .../pagos/{id}/anular`): el saldo se calcula, no se permite pagar más que el saldo ni pagar una venta anulada, y un pago no se edita ni se borra, se anula.
+- Pagos al crear la venta (campo opcional `pagos` en `POST .../ventas`, uno o varios, con la fecha de la venta): se guardan en la misma transacción que la venta y el stock. Las reglas viven en `ReglasDePago` (con pruebas): cada monto mayor que cero, la suma no puede superar el total y el cliente es obligatorio si queda saldo pendiente. La respuesta incluye `Pagado` y `Saldo`. Aún no generan movimientos de caja.
 - Proyecto de pruebas `BulkManager.Tests` (xUnit) con pruebas de `AsignadorDeLotes.Asignar`: FIFO con varios lotes, stock insuficiente y cantidad exacta.
 - `CalculadorDeDescuentos` (`Services/`): precio con descuento de línea, descuento sobre el total y repartición entre líneas, con pruebas. La repartición redondea hacia abajo y da los pesos sueltos a las líneas con mayor decimal, así la suma es exacta y ninguna línea queda con descuento negativo.
 - Frontend: login, selector de negocio y lista de categorías, con manejo de errores de red. Es lo único que existe del frontend.
@@ -23,7 +24,6 @@
 
 ## Pendiente
 
-- Registrar pagos al crear la venta, y exigir cliente cuando quede saldo pendiente.
 - Historial por cliente: sus compras y las ventas en las que debe dinero.
 - Anular una venta (devuelve el stock con movimientos `AnulacionVenta`).
 - Compras: marcar `NoRecibida` y `Cancelada` (el efecto en dinero llega con caja) y anulación.
@@ -53,6 +53,7 @@
 
 ### Código
 
+- La conversión del texto del método de pago a `MetodoPago` está duplicada en `VentasController` y `PagosVentaController`.
 - `InventarioController.Ajustar` no captura el error de serialización (40001) y respondería 500 en lugar de 409.
 - `EsConflictoDeConcurrencia` está duplicada en `VentasController` y `PagosVentaController`.
 - `AppDbContext.cs` supera las 380 líneas: evaluar dividirlo en una configuración por entidad (`IEntityTypeConfiguration&lt;T&gt;`), sin cambiar el modelo ni crear migración.
@@ -65,7 +66,7 @@
 
 ## Siguiente paso
 
-Pago inicial al crear la venta, y exigir cliente cuando quede saldo pendiente.
+Historial por cliente: sus compras y las ventas en las que debe dinero.
 
 ## Reglas de negocio por implementar
 
@@ -74,6 +75,5 @@ Pago inicial al crear la venta, y exigir cliente cuando quede saldo pendiente.
 - Pedido no recibido (robo o extravío): el dinero se da por perdido. Pedido cancelado: el dinero se devuelve.
 - Ventas:
   - Ver, por cliente, qué ha comprado y en qué venta concreta debe dinero.
-  - El cliente es obligatorio cuando queda saldo pendiente.
   - Anulación de ventas.
 - Módulo financiero: rendimiento por día, mes y año, por prenda y por categoría, con gráficos.
