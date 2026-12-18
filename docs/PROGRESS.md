@@ -1,12 +1,12 @@
 # Progreso
 
-Última actualización: 2026-12-17 (revisada contra el código).
+Última actualización: 2026-12-18 (revisada contra el código).
 
 ## Hecho y comprobado
 
 - Repositorio, estructura y PostgreSQL en Docker Compose.
 - Entidades `Negocio` (con Bulk y Bulk Women sembrados), `Categoria`, `Producto` y `VarianteProducto`, con claves foráneas compuestas por negocio.
-- Identidad: login/logout/`me` por cookie y usuario de desarrollo.
+- Identidad: login, logout, `me` y cambio de clave (`POST /api/auth/cambiar-clave`) por cookie, y usuario de desarrollo.
 - Política `AccesoNegocio`: comprobada con 401 (sin sesión) y 403 (sin acceso).
 - `GET` y `POST` de categorías, productos con variantes, proveedores y compras, todos por negocio.
 - Compras con estados (`Pedida`, `Recibida`, `NoRecibida`, `Cancelada`, `Anulada`). Hoy solo está implementado el paso `Pedida` → `Recibida` (`POST .../compras/{id}/recibir`): crea una entrada de inventario por línea (lote) y rechaza recibir dos veces la misma compra.
@@ -14,6 +14,7 @@
 - Inventario: tabla de movimientos y consulta de stock `GET .../inventario` (stock por variante y desglose por lote de compra con proveedor y costo).
 - Inventario inicial (`POST .../inventario/inicial`, una vez por variante, costo y proveedor opcionales) y ajustes de stock (`POST .../inventario/ajustes`, motivo obligatorio, confirmación exigida por el servidor, sin stock negativo).
 - Clientes por negocio (`GET` y `POST`). El documento es opcional, se normaliza sin puntos ni espacios y es único dentro del negocio. El nombre no es único.
+- Historial por cliente (`GET .../clientes/{id}/historial`): datos del cliente, resumen (número de ventas, total comprado, total pagado y saldo pendiente) y la lista de sus ventas con total, descuento sobre el total, pagado, saldo y detalle de líneas. Las ventas anuladas aparecen en la lista pero no cuentan en el resumen, y los pagos anulados no cuentan como pagados. Responde 404 si el cliente no es del negocio.
 - Ventas (`GET` y `POST .../ventas`): líneas con precio de lista, descuento por línea y descuento sobre el total (en valor o porcentaje, repartido entre las líneas), cliente opcional y salida de stock FIFO en una transacción serializable. Cada salida guarda el lote de origen y su costo real (con domicilio). Se devuelve la ganancia por línea y por venta; si el costo es desconocido, queda `null`.
 - Pagos y abonos de ventas (`GET` y `POST .../ventas/{id}/pagos`, `POST .../pagos/{id}/anular`): el saldo se calcula, no se permite pagar más que el saldo ni pagar una venta anulada, y un pago no se edita ni se borra, se anula.
 - Pagos al crear la venta (campo opcional `pagos` en `POST .../ventas`, uno o varios, con la fecha de la venta): se guardan en la misma transacción que la venta y el stock. Las reglas viven en `ReglasDePago` (con pruebas): cada monto mayor que cero, la suma no puede superar el total y el cliente es obligatorio si queda saldo pendiente. La respuesta incluye `Pagado` y `Saldo`. Aún no generan movimientos de caja.
@@ -24,7 +25,6 @@
 
 ## Pendiente
 
-- Historial por cliente: sus compras y las ventas en las que debe dinero.
 - Anular una venta (devuelve el stock con movimientos `AnulacionVenta`).
 - Compras: marcar `NoRecibida` y `Cancelada` (el efecto en dinero llega con caja) y anulación.
 - Pagos a proveedores (deuda por compra).
@@ -41,7 +41,7 @@
 
 - Aplicar el rol (`Propietario` / `Empleado`): hoy solo se lee en `/me` y ningún endpoint lo exige. Hacerlo antes de crear usuarios empleados.
 - `GET /api/negocios` no tiene `[Authorize]` y el frontend no lo usa: protegerlo o eliminarlo.
-- Cambiar la clave del usuario de desarrollo (se compartió en un chat).
+- Los usuarios solo se crean con el sembrador de desarrollo, que no corre en producción: falta una forma de crear las cuentas de los dueños para la beta.
 - Antes de desplegar: cookie con `SecurePolicy` explícita y revisar `AllowedHosts`.
 
 ### Consistencia de datos
@@ -70,20 +70,20 @@ Una beta para que los dueños de Bulk y Bulk Women empiecen a usar la app con da
 
 Antes de la beta, en este orden:
 
-1. Historial por cliente.
+1. Historial por cliente (hecho).
 2. Modelo de caja, gastos y retiros, con saldo inicial de caja. Los pagos de ventas deben conectarse a la caja, y el efecto en dinero de compras `NoRecibida` y `Cancelada` llega aquí.
 3. Pagos a proveedores (deuda por compra).
 4. Anular una venta (movimientos `AnulacionVenta`).
 5. Registrar quién anuló un pago y cuándo.
 6. Vistas mínimas del frontend para el uso diario: productos, proveedores, compras, inventario, clientes y ventas con abonos.
-7. Seguridad: exigir el rol en los endpoints, cambiar la clave del usuario de desarrollo, cookie con `SecurePolicy` explícita, revisar `AllowedHosts` y proteger o eliminar `GET /api/negocios`.
+7. Seguridad: exigir el rol en los endpoints, crear las cuentas de los dueños en producción, cookie con `SecurePolicy` explícita, revisar `AllowedHosts` y proteger o eliminar `GET /api/negocios`.
 8. Despliegue en VPS y backups.
 
 Después de la beta: dashboard y reportes (módulo financiero).
 
 ## Siguiente paso
 
-Historial por cliente: sus compras y las ventas en las que debe dinero (primer paso de la meta beta).
+Diseñar el modelo de caja, gastos y retiros, con saldo inicial de caja: la pieza más grande del esquema que falta antes de la beta.
 
 ## Reglas de negocio por implementar
 
@@ -91,6 +91,5 @@ Historial por cliente: sus compras y las ventas en las que debe dinero (primer p
 - Saldo inicial de caja como movimiento propio.
 - Pedido no recibido (robo o extravío): el dinero se da por perdido. Pedido cancelado: el dinero se devuelve.
 - Ventas:
-  - Ver, por cliente, qué ha comprado y en qué venta concreta debe dinero.
   - Anulación de ventas.
 - Módulo financiero: rendimiento por día, mes y año, por prenda y por categoría, con gráficos.
