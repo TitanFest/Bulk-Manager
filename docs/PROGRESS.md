@@ -64,9 +64,26 @@
 
 - SonarCloud: confirmar que la alerta de "request forgery" en `App.tsx` quedó marcada como falso positivo y que el Quality Gate pasa.
 
+## Próxima meta: beta
+
+Una beta para que los dueños de Bulk y Bulk Women empiecen a usar la app con datos reales. Requisito principal: un esquema de base de datos estable, que después solo crezca (tablas o columnas opcionales nuevas) sin renombrar ni cambiar tipos con datos reales dentro.
+
+Antes de la beta, en este orden:
+
+1. Historial por cliente.
+2. Modelo de caja, gastos y retiros, con saldo inicial de caja. Los pagos de ventas deben conectarse a la caja, y el efecto en dinero de compras `NoRecibida` y `Cancelada` llega aquí.
+3. Pagos a proveedores (deuda por compra).
+4. Anular una venta (movimientos `AnulacionVenta`).
+5. Registrar quién anuló un pago y cuándo.
+6. Vistas mínimas del frontend para el uso diario: productos, proveedores, compras, inventario, clientes y ventas con abonos.
+7. Seguridad: exigir el rol en los endpoints, cambiar la clave del usuario de desarrollo, cookie con `SecurePolicy` explícita, revisar `AllowedHosts` y proteger o eliminar `GET /api/negocios`.
+8. Despliegue en VPS y backups.
+
+Después de la beta: dashboard y reportes (módulo financiero).
+
 ## Siguiente paso
 
-Historial por cliente: sus compras y las ventas en las que debe dinero.
+Historial por cliente: sus compras y las ventas en las que debe dinero (primer paso de la meta beta).
 
 ## Reglas de negocio por implementar
 
