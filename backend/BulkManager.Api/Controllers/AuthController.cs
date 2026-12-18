@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BulkManager.Api.Controllers;
 
 public record LoginRequest(string Email, string Password);
+public record CambiarClaveRequest(string ClaveActual, string ClaveNueva);
 
 [ApiController]
 [Route("api/auth")]
@@ -38,6 +39,23 @@ public class AuthController(
     public async Task<IActionResult> Logout()
     {
         await signInManager.SignOutAsync();
+        return Ok();
+    }
+
+
+    [Authorize]
+    [HttpPost("cambiar-clave")]
+    public async Task<IActionResult> CambiarClave(CambiarClaveRequest request)
+    {
+        var usuario = await userManager.GetUserAsync(User);
+        if (usuario is null) return Unauthorized();
+
+        var result = await userManager.ChangePasswordAsync(
+            usuario, request.ClaveActual, request.ClaveNueva);
+
+        if (!result.Succeeded)
+            return BadRequest(string.Join(" ", result.Errors.Select(e => e.Description)));
+
         return Ok();
     }
 
