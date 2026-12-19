@@ -20,7 +20,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Venta> Ventas => Set<Venta>();
     public DbSet<DetalleVenta> DetallesVenta => Set<DetalleVenta>();
     public DbSet<PagoVenta> PagosVenta => Set<PagoVenta>();
-
+    public DbSet<Cuenta> Cuentas => Set<Cuenta>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Obligatorio con Identity: configura sus tablas
@@ -278,6 +278,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(c => new { c.NegocioId, c.Documento }).IsUnique();
 
             // Para que las ventas puedan referenciar (NegocioId, Id)
+            e.HasAlternateKey(c => new { c.NegocioId, c.Id });
+
+            e.HasOne(c => c.Negocio)
+                .WithMany()
+                .HasForeignKey(c => c.NegocioId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Cuenta>(e =>
+        {
+            e.Property(c => c.Nombre).HasMaxLength(50).IsRequired();
+            e.Property(c => c.Tipo).HasConversion<string>().HasMaxLength(20);
+
+            // El nombre no se repite dentro del negocio
+            e.HasIndex(c => new { c.NegocioId, c.Nombre }).IsUnique();
+
+            // Para que los pagos y los movimientos de caja referencien (NegocioId, Id)
             e.HasAlternateKey(c => new { c.NegocioId, c.Id });
 
             e.HasOne(c => c.Negocio)
