@@ -20,7 +20,8 @@ public record CrearDetalleVentaRequest(
 public record CrearPagoInicialRequest(
     decimal Monto,
     string? Metodo,
-    string? Notas);
+    string? Notas,
+    int? CuentaId = null);
 
 public record CrearVentaRequest(
     int? ClienteId,
@@ -210,6 +211,11 @@ public class VentasController(AppDbContext db) : ControllerBase
             lineas[i].DescuentoVentaAsignado = repartos[i];
 
         // Pagos recibidos al momento de la venta
+        var cuentas = await db.Cuentas
+            .AsNoTracking()
+            .Where(c => c.NegocioId == negocioId)
+            .ToListAsync();
+
         var pagosIniciales = new List<PagoVenta>();
         foreach (var p in request.Pagos ?? new List<CrearPagoInicialRequest>())
         {
@@ -218,12 +224,19 @@ public class VentasController(AppDbContext db) : ControllerBase
                 !(Enum.TryParse(p.Metodo.Trim(), ignoreCase: true, out metodo) && Enum.IsDefined(metodo)))
                 return BadRequest("El método de pago no es válido (Efectivo, Transferencia u Otro).");
 
+            if (metodo == MetodoPago.Otro && string.IsNullOrWhiteSpace(p.Notas))
+                return BadRequest("Un pago \"Otro\" debe llevar notas que describan qué se recibió.");
+
+            var (cuentaId, errorCuenta) = ResolutorDeCuentas.Resolver(metodo, p.CuentaId, cuentas);
+            if (errorCuenta is not null) return BadRequest(errorCuenta);
+
             pagosIniciales.Add(new PagoVenta
             {
                 NegocioId = negocioId,
                 Fecha = request.Fecha,
                 Monto = p.Monto,
                 Metodo = metodo,
+                CuentaId = cuentaId,
                 Notas = Limpiar(p.Notas),
                 CreadoPorUsuarioId = usuarioId
             });
