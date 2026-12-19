@@ -21,6 +21,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DetalleVenta> DetallesVenta => Set<DetalleVenta>();
     public DbSet<PagoVenta> PagosVenta => Set<PagoVenta>();
     public DbSet<Cuenta> Cuentas => Set<Cuenta>();
+    public DbSet<MovimientoCaja> MovimientosCaja => Set<MovimientoCaja>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Obligatorio con Identity: configura sus tablas
@@ -406,7 +407,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasPrincipalKey(v => new { v.NegocioId, v.Id })
                 .OnDelete(DeleteBehavior.Restrict);
 
-
             // La cuenta, si existe, debe ser del mismo negocio que el pago
             e.HasOne(p => p.Cuenta)
                 .WithMany()
@@ -418,6 +418,79 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne<Usuario>()
                 .WithMany()
                 .HasForeignKey(p => p.CreadoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<MovimientoCaja>(e =>
+        {
+            e.Property(m => m.Tipo).HasConversion<string>().HasMaxLength(30);
+            e.Property(m => m.Monto).HasPrecision(18, 2);
+            e.Property(m => m.Motivo).HasMaxLength(300);
+
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_movcaja_monto", "\"Monto\" <> 0");
+
+                // El signo del monto debe coincidir con el tipo
+                t.HasCheckConstraint("ck_movcaja_signo",
+                    "(\"Tipo\" IN ('SaldoInicial', 'CobroVenta', 'Aporte', 'TransferenciaEntrada') AND \"Monto\" > 0) " +
+                    "OR (\"Tipo\" IN ('Retiro', 'TransferenciaSalida') AND \"Monto\" < 0) " +
+                    "OR \"Tipo\" IN ('Ajuste', 'Anulacion')");
+
+                // Cada tipo usa solo las referencias que le corresponden
+                t.HasCheckConstraint("ck_movcaja_pago",
+                    "(\"Tipo\" = 'CobroVenta') = (\"PagoVentaId\" IS NOT NULL)");
+                t.HasCheckConstraint("ck_movcaja_transferencia",
+                    "(\"Tipo\" IN ('TransferenciaEntrada', 'TransferenciaSalida')) = (\"TransferenciaId\" IS NOT NULL)");
+                t.HasCheckConstraint("ck_movcaja_anulacion",
+                    "(\"Tipo\" = 'Anulacion') = (\"AnulaMovimientoId\" IS NOT NULL)");
+
+                // Un ajuste siempre explica por qué
+                t.HasCheckConstraint("ck_movcaja_ajuste_motivo",
+                    "\"Tipo\" <> 'Ajuste' OR (\"Motivo\" IS NOT NULL AND \"Motivo\" <> '')");
+            });
+
+            // Para que otros movimientos (las anulaciones) referencien (NegocioId, Id)
+            e.HasAlternateKey(m => new { m.NegocioId, m.Id });
+
+            // Un pago de venta tiene como máximo un movimiento de caja
+            e.HasIndex(m => m.PagoVentaId).IsUnique();
+
+            // Un movimiento se anula una sola vez
+            e.HasIndex(m => m.AnulaMovimientoId).IsUnique();
+
+            // Solo un saldo inicial por cuenta
+            e.HasIndex(m => m.CuentaId).IsUnique().HasFilter("\"Tipo\" = 'SaldoInicial'");
+
+            // Para calcular el saldo de una cuenta rápidamente
+            e.HasIndex(m => new { m.NegocioId, m.CuentaId });
+            e.HasIndex(m => m.TransferenciaId);
+
+            // La cuenta debe ser del mismo negocio que el movimiento
+            e.HasOne(m => m.Cuenta)
+                .WithMany()
+                .HasForeignKey(m => new { m.NegocioId, m.CuentaId })
+                .HasPrincipalKey(c => new { c.NegocioId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // El pago de venta, si existe, debe ser del mismo negocio
+            e.HasOne(m => m.PagoVenta)
+                .WithMany()
+                .HasForeignKey(m => new { m.NegocioId, m.PagoVentaId })
+                .HasPrincipalKey(p => new { p.NegocioId, p.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // El movimiento anulado, si existe, debe ser del mismo negocio
+            e.HasOne(m => m.AnulaMovimiento)
+                .WithMany()
+                .HasForeignKey(m => new { m.NegocioId, m.AnulaMovimientoId })
+                .HasPrincipalKey(m => new { m.NegocioId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Trazabilidad: quién hizo el movimiento
+            e.HasOne<Usuario>()
+                .WithMany()
+                .HasForeignKey(m => m.CreadoPorUsuarioId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

@@ -288,6 +288,90 @@ namespace BulkManager.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BulkManager.Api.Domain.MovimientoCaja", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("AnulaMovimientoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreadoPorUsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("CuentaId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("NegocioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PagoVentaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid?>("TransferenciaId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnulaMovimientoId")
+                        .IsUnique();
+
+                    b.HasIndex("CreadoPorUsuarioId");
+
+                    b.HasIndex("CuentaId")
+                        .IsUnique()
+                        .HasFilter("\"Tipo\" = 'SaldoInicial'");
+
+                    b.HasIndex("PagoVentaId")
+                        .IsUnique();
+
+                    b.HasIndex("TransferenciaId");
+
+                    b.HasIndex("NegocioId", "AnulaMovimientoId");
+
+                    b.HasIndex("NegocioId", "CuentaId");
+
+                    b.HasIndex("NegocioId", "PagoVentaId");
+
+                    b.ToTable("MovimientosCaja", t =>
+                        {
+                            t.HasCheckConstraint("ck_movcaja_ajuste_motivo", "\"Tipo\" <> 'Ajuste' OR (\"Motivo\" IS NOT NULL AND \"Motivo\" <> '')");
+
+                            t.HasCheckConstraint("ck_movcaja_anulacion", "(\"Tipo\" = 'Anulacion') = (\"AnulaMovimientoId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_movcaja_monto", "\"Monto\" <> 0");
+
+                            t.HasCheckConstraint("ck_movcaja_pago", "(\"Tipo\" = 'CobroVenta') = (\"PagoVentaId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_movcaja_signo", "(\"Tipo\" IN ('SaldoInicial', 'CobroVenta', 'Aporte', 'TransferenciaEntrada') AND \"Monto\" > 0) OR (\"Tipo\" IN ('Retiro', 'TransferenciaSalida') AND \"Monto\" < 0) OR \"Tipo\" IN ('Ajuste', 'Anulacion')");
+
+                            t.HasCheckConstraint("ck_movcaja_transferencia", "(\"Tipo\" IN ('TransferenciaEntrada', 'TransferenciaSalida')) = (\"TransferenciaId\" IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("BulkManager.Api.Domain.MovimientoInventario", b =>
                 {
                     b.Property<long>("Id")
@@ -381,6 +465,9 @@ namespace BulkManager.Api.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly?>("FechaAperturaCaja")
+                        .HasColumnType("date");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -454,8 +541,6 @@ namespace BulkManager.Api.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
-
-                    b.HasAlternateKey("NegocioId", "Id");
 
                     b.HasIndex("CreadoPorUsuarioId");
 
@@ -973,6 +1058,40 @@ namespace BulkManager.Api.Migrations
                     b.Navigation("VarianteProducto");
 
                     b.Navigation("Venta");
+                });
+
+            modelBuilder.Entity("BulkManager.Api.Domain.MovimientoCaja", b =>
+                {
+                    b.HasOne("BulkManager.Api.Domain.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("CreadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BulkManager.Api.Domain.MovimientoCaja", "AnulaMovimiento")
+                        .WithMany()
+                        .HasForeignKey("NegocioId", "AnulaMovimientoId")
+                        .HasPrincipalKey("NegocioId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BulkManager.Api.Domain.Cuenta", "Cuenta")
+                        .WithMany()
+                        .HasForeignKey("NegocioId", "CuentaId")
+                        .HasPrincipalKey("NegocioId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BulkManager.Api.Domain.PagoVenta", "PagoVenta")
+                        .WithMany()
+                        .HasForeignKey("NegocioId", "PagoVentaId")
+                        .HasPrincipalKey("NegocioId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AnulaMovimiento");
+
+                    b.Navigation("Cuenta");
+
+                    b.Navigation("PagoVenta");
                 });
 
             modelBuilder.Entity("BulkManager.Api.Domain.MovimientoInventario", b =>
