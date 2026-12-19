@@ -50,8 +50,9 @@ public partial class ClientesController(AppDbContext db) : ControllerBase
                 v.Id,
                 v.Fecha,
                 v.Estado,
+                TotalLista = v.Detalles.Sum(d => d.PrecioLista * d.Cantidad),
                 Total = v.Detalles.Sum(d => d.PrecioFinalUnitario * d.Cantidad - d.DescuentoVentaAsignado),
-                DescuentoVenta = v.Detalles.Sum(d => d.DescuentoVentaAsignado),
+                DescuentoSobreElTotal = v.Detalles.Sum(d => d.DescuentoVentaAsignado),
                 Pagado = db.PagosVenta
                     .Where(p => p.VentaId == v.Id && !p.Anulado)
                     .Sum(p => p.Monto),
@@ -63,7 +64,9 @@ public partial class ClientesController(AppDbContext db) : ControllerBase
                         d.VarianteProducto.Talla,
                         d.VarianteProducto.Color,
                         d.Cantidad,
-                        d.PrecioFinalUnitario
+                        d.PrecioLista,
+                        DescuentoPorPrenda = d.PrecioLista - d.PrecioFinalUnitario,
+                        PrecioFinal = d.PrecioFinalUnitario
                     })
                     .ToList()
             })
@@ -89,11 +92,16 @@ public partial class ClientesController(AppDbContext db) : ControllerBase
                 v.Id,
                 v.Fecha,
                 Estado = v.Estado.ToString(),
-                TotalSinDescuento = v.Total + v.DescuentoVenta,
+                v.TotalLista,
+                DescuentoTotal = v.TotalLista - v.Total,
                 v.Total,
-                v.DescuentoVenta,
                 v.Pagado,
                 Saldo = v.Total - v.Pagado,
+                Desglose = new
+                {
+                    DescuentoEnPrendas = v.TotalLista - v.Total - v.DescuentoSobreElTotal,
+                    v.DescuentoSobreElTotal
+                },
                 v.Detalles
             })
         });
