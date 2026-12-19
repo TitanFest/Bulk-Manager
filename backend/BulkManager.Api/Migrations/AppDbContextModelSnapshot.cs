@@ -177,8 +177,6 @@ namespace BulkManager.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasAlternateKey("NegocioId", "Id");
-
                     b.HasIndex("NegocioId", "Nombre")
                         .IsUnique();
 
@@ -430,6 +428,9 @@ namespace BulkManager.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int?>("CuentaId")
+                        .HasColumnType("integer");
+
                     b.Property<DateOnly>("Fecha")
                         .HasColumnType("date");
 
@@ -458,11 +459,15 @@ namespace BulkManager.Api.Migrations
 
                     b.HasIndex("CreadoPorUsuarioId");
 
+                    b.HasIndex("NegocioId", "CuentaId");
+
                     b.HasIndex("NegocioId", "VentaId");
 
                     b.ToTable("PagosVenta", t =>
                         {
                             t.HasCheckConstraint("ck_pago_venta_monto", "\"Monto\" > 0");
+
+                            t.HasCheckConstraint("ck_pago_venta_otro_sin_cuenta", "\"Metodo\" <> 'Otro' OR \"CuentaId\" IS NULL");
                         });
                 });
 
@@ -1028,12 +1033,20 @@ namespace BulkManager.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("BulkManager.Api.Domain.Cuenta", "Cuenta")
+                        .WithMany()
+                        .HasForeignKey("NegocioId", "CuentaId")
+                        .HasPrincipalKey("NegocioId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("BulkManager.Api.Domain.Venta", "Venta")
                         .WithMany()
                         .HasForeignKey("NegocioId", "VentaId")
                         .HasPrincipalKey("NegocioId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Cuenta");
 
                     b.Navigation("Venta");
                 });

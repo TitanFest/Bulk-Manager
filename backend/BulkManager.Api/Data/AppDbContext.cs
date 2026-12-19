@@ -384,7 +384,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(p => p.Notas).HasMaxLength(300);
 
             // La base de datos rechaza pagos en cero o negativos
-            e.ToTable(t => t.HasCheckConstraint("ck_pago_venta_monto", "\"Monto\" > 0"));
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_pago_venta_monto", "\"Monto\" > 0");
+
+                // Un pago "Otro" no entra a ninguna cuenta
+                t.HasCheckConstraint("ck_pago_venta_otro_sin_cuenta",
+                    "\"Metodo\" <> 'Otro' OR \"CuentaId\" IS NULL");
+            });
 
             // Para sumar rápidamente los pagos de una venta
             e.HasIndex(p => new { p.NegocioId, p.VentaId });
@@ -397,6 +404,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(p => new { p.NegocioId, p.VentaId })
                 .HasPrincipalKey(v => new { v.NegocioId, v.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+
+            // La cuenta, si existe, debe ser del mismo negocio que el pago
+            e.HasOne(p => p.Cuenta)
+                .WithMany()
+                .HasForeignKey(p => new { p.NegocioId, p.CuentaId })
+                .HasPrincipalKey(c => new { c.NegocioId, c.Id })
                 .OnDelete(DeleteBehavior.Restrict);
 
             // Trazabilidad: quién registró el pago

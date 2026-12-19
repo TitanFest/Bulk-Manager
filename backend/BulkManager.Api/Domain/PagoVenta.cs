@@ -7,6 +7,8 @@ public enum MetodoPago
     Otro = 3
 }
 
+
+
 public class PagoVenta
 {
     public int Id { get; set; }
@@ -22,6 +24,11 @@ public class PagoVenta
     public decimal Monto { get; set; }
 
     public MetodoPago Metodo { get; set; } = MetodoPago.Efectivo;
+
+    // Cuenta a la que entró el dinero. Nulo cuando el método es Otro (no entra dinero)
+    // y en los pagos anteriores a las cuentas.
+    public int? CuentaId { get; set; }
+    public Cuenta? Cuenta { get; set; }
     public string? Notas { get; set; }
 
     // Un pago anulado no cuenta para el saldo
