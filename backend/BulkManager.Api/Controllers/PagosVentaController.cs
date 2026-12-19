@@ -2,6 +2,7 @@
 using System.Security.Claims;
 using BulkManager.Api.Data;
 using BulkManager.Api.Domain;
+using BulkManager.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ using Npgsql;
 
 namespace BulkManager.Api.Controllers;
 
-public record CrearPagoRequest(DateOnly Fecha, decimal Monto, string? Metodo, string? Notas);
+public record CrearPagoRequest(DateOnly Fecha, decimal Monto, string? Metodo, string? Notas, int? CuentaId = null);
 
 [ApiController]
 [Authorize(Policy = "AccesoNegocio")]
@@ -36,6 +37,7 @@ public class PagosVentaController(AppDbContext db) : ControllerBase
                 p.Fecha,
                 p.Monto,
                 Metodo = p.Metodo.ToString(),
+                Cuenta = p.Cuenta != null ? p.Cuenta.Nombre : null,
                 p.Notas,
                 p.Anulado
             })
@@ -80,6 +82,16 @@ public class PagosVentaController(AppDbContext db) : ControllerBase
         if (venta.Estado != EstadoVenta.Registrada)
             return Conflict("No se pueden registrar pagos en una venta anulada.");
 
+        if (metodo == MetodoPago.Otro && string.IsNullOrWhiteSpace(request.Notas))
+            return BadRequest("Un pago \"Otro\" debe llevar notas que describan qué se recibió.");
+
+        var cuentas = await db.Cuentas
+            .AsNoTracking()
+            .Where(c => c.NegocioId == negocioId)
+            .ToListAsync();
+        var (cuentaId, errorCuenta) = ResolutorDeCuentas.Resolver(metodo, request.CuentaId, cuentas);
+        if (errorCuenta is not null) return BadRequest(errorCuenta);
+
         // Serializable: dos abonos simultáneos no pueden sumar más que el saldo
         await using var transaccion = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
 
@@ -99,6 +111,7 @@ public class PagosVentaController(AppDbContext db) : ControllerBase
                 Fecha = request.Fecha,
                 Monto = request.Monto,
                 Metodo = metodo,
+                CuentaId = cuentaId,
                 Notas = string.IsNullOrWhiteSpace(request.Notas) ? null : request.Notas.Trim(),
                 CreadoPorUsuarioId = usuarioId
             };
