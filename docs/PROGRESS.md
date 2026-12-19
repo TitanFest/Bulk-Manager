@@ -14,7 +14,7 @@
 - Inventario: tabla de movimientos y consulta de stock `GET .../inventario` (stock por variante y desglose por lote de compra con proveedor y costo).
 - Inventario inicial (`POST .../inventario/inicial`, una vez por variante, costo y proveedor opcionales) y ajustes de stock (`POST .../inventario/ajustes`, motivo obligatorio, confirmación exigida por el servidor, sin stock negativo).
 - Clientes por negocio (`GET` y `POST`). El documento es opcional, se normaliza sin puntos ni espacios y es único dentro del negocio. El nombre no es único.
-- Historial por cliente (`GET .../clientes/{id}/historial`): datos del cliente, resumen (número de ventas, total comprado, total pagado y saldo pendiente) y la lista de sus ventas con total, descuento sobre el total, pagado, saldo y detalle de líneas. Las ventas anuladas aparecen en la lista pero no cuentan en el resumen, y los pagos anulados no cuentan como pagados. Responde 404 si el cliente no es del negocio.
+- - Historial por cliente (`GET .../clientes/{id}/historial`): datos del cliente, resumen (número de ventas, total comprado, total pagado y saldo pendiente) y la lista de sus ventas. Cada venta muestra el total a precio de lista, el descuento total (con su desglose entre descuento en prendas y descuento sobre el total), el total cobrado, lo pagado y el saldo, más el detalle por línea con precio de lista, descuento por prenda y precio final. Las ventas anuladas aparecen en la lista pero no cuentan en el resumen, y los pagos anulados no cuentan como pagados. Responde 404 si el cliente no es del negocio.
 - Ventas (`GET` y `POST .../ventas`): líneas con precio de lista, descuento por línea y descuento sobre el total (en valor o porcentaje, repartido entre las líneas), cliente opcional y salida de stock FIFO en una transacción serializable. Cada salida guarda el lote de origen y su costo real (con domicilio). Se devuelve la ganancia por línea y por venta; si el costo es desconocido, queda `null`.
 - Pagos y abonos de ventas (`GET` y `POST .../ventas/{id}/pagos`, `POST .../pagos/{id}/anular`): el saldo se calcula, no se permite pagar más que el saldo ni pagar una venta anulada, y un pago no se edita ni se borra, se anula.
 - Pagos al crear la venta (campo opcional `pagos` en `POST .../ventas`, uno o varios, con la fecha de la venta): se guardan en la misma transacción que la venta y el stock. Las reglas viven en `ReglasDePago` (con pruebas): cada monto mayor que cero, la suma no puede superar el total y el cliente es obligatorio si queda saldo pendiente. La respuesta incluye `Pagado` y `Saldo`. Aún no generan movimientos de caja.
@@ -88,6 +88,7 @@ Diseñar el modelo de caja, gastos y retiros, con saldo inicial de caja: la piez
 ## Reglas de negocio por implementar
 
 - Los dueños son administradores: pueden aplicar descuentos libremente y corregir el stock mediante ajustes. Falta que el servidor aplique el rol.
+- Por definir con los dueños: si suelen rebajar prendas sueltas o casi siempre dan un descuento sobre el total. El backend conserva ambos tipos; la decisión es cuál muestra primero el frontend al registrar una venta.
 - Saldo inicial de caja como movimiento propio.
 - Pedido no recibido (robo o extravío): el dinero se da por perdido. Pedido cancelado: el dinero se devuelve.
 - Ventas:
