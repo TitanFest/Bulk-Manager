@@ -35,6 +35,7 @@
 - Editar y desactivar categorías, productos, variantes, proveedores y clientes. Hoy la API solo tiene `GET` y `POST`.
 - Castigar el saldo de una venta que no se pudo cobrar.
 - Anular una venta (devuelve el stock con movimientos `AnulacionVenta`).
+- Devoluciones y cambios de prenda (por definir con los dueños; tocan venta, inventario y caja).
 - Compras: marcar `NoRecibida` y `Cancelada` (el efecto en dinero llega con caja) y anulación.
 - Pagos a proveedores (deuda por compra).
 - Mostrar el inventario inicial y los ajustes en el desglose por lote de `GET .../inventario`.
