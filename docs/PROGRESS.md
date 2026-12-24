@@ -77,28 +77,35 @@
 
 ## Próxima meta: beta
 
-Una beta para que los dueños de Bulk y Bulk Women empiecen a usar la app con datos reales. Requisito principal: un esquema de base de datos estable, que después solo crezca (tablas o columnas opcionales nuevas) sin renombrar ni cambiar tipos con datos reales dentro.
+Fecha límite: 31 de enero de 2027 (el 1 de febrero vuelve a la universidad). Fecha fija y alcance flexible: si hay atraso, se recorta desde el final de la lista.
 
-Antes de la beta, en este orden:
+Requisito principal: un esquema de base de datos estable en la beta real, que después solo crezca (tablas o columnas opcionales nuevas) sin renombrar ni cambiar tipos con datos reales dentro.
 
-1. Historial por cliente (hecho).
-2. Caja. Hecho: cuentas, apertura, saldos, aportes, retiros y ajustes. Falta: que los pagos de venta creen movimientos, gastos con categorías, transferencias entre cuentas, arqueo y anulación de movimientos manuales. El efecto en dinero de compras `NoRecibida` y `Cancelada` llega aquí.
-3. Pagos a proveedores (deuda por compra).
-4. Anular una venta (movimientos `AnulacionVenta`).
-5. Castigar el saldo de una venta que no se cobró.
-6. Editar y desactivar los datos básicos (categorías, productos, variantes, proveedores y clientes).
-7. Registrar quién anuló un pago y cuándo.
-8. Vistas mínimas del frontend para el uso diario: productos, proveedores, compras, inventario, clientes, ventas con abonos y caja.
-9. Seguridad: exigir el rol en los endpoints, crear las cuentas de los dueños en producción, cookie con `SecurePolicy` explícita, revisar `AllowedHosts` y proteger o eliminar `GET /api/negocios`.
-10. Despliegue en VPS y backups.
+### Hito 1: versión de prueba (hacia el 10 de enero)
 
-Después de la beta: dashboard y reportes (módulo financiero).
+Desplegada y accesible para los dueños, con datos de prueba (la base se puede reiniciar). Sirve para recoger sus respuestas con la app delante.
 
-Ideas anotadas, sin decidir: lista de deudores con la antigüedad de cada deuda, alertas de stock bajo y exportar a Excel.
+- Pantallas: base de la aplicación, productos con variantes, inventario inicial y stock, clientes con historial, ventas con pagos, descuentos y fecha.
+- Despliegue: dominio, servidor y HTTPS.
+
+### Hito 2: beta real (hasta el 31 de enero)
+
+Con datos reales de los dueños.
+
+1. Pagos de venta que crean movimientos de caja.
+2. Anular una venta.
+3. Editar y desactivar datos básicos.
+4. Pantallas de caja (apertura, saldos, aportes, retiros y ajustes), compras y edición.
+5. Crear las cuentas de los dueños en producción y revisar la seguridad (cookie, `AllowedHosts`, `GET /api/negocios`).
+6. Copias de seguridad, reinicio de la base y carga de los datos reales.
+
+### Después de la beta (versión 2)
+
+Gastos con categorías, pagos a proveedores, transferencias entre cuentas, arqueo, castigo de saldos, devoluciones y cambios, registrar quién anuló un pago, reportes, lista de deudores con antigüedad, alertas de stock bajo y exportar a Excel. Son tablas nuevas, así que se agregan sin romper lo existente.
 
 ## Siguiente paso
 
-Conectar los pagos de venta con la caja (diseño en "Reglas de negocio por implementar"), empezando por la función pura con sus pruebas.
+Base del frontend (navegación y cliente de la API) y la pantalla de productos con variantes.
 
 ## Reglas de negocio por implementar
 
